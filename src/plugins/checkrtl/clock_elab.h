@@ -1072,6 +1072,11 @@ struct DesignCdc::Elab {
 						for (DomainId d : sets[in.second.first])
 							if (d != to)
 								sources.insert(d);
+					// Nothing from another clock goes in: whatever the
+					// module is called, it synchronizes nothing here (a
+					// synchronous RAM named `mem_1rw_sync`).
+					if (sources.empty())
+						continue;
 					tags.push_back(SyncTag{sources.size() == 1 ? *sources.begin() : kNoDomain, to, qualified(ci, bit_name(g.sigbit(bit)))});
 					ctx[ci].out_seed[TAG][bit] = {set_id({DomainId(tags.size() - 1)}), true};
 				}

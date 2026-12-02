@@ -524,8 +524,17 @@ struct CombGraph::Builder {
 			if (g.module()->design->module(cell->type) != nullptr)
 				continue;
 			bool has_x = false;
+			// A mux whose select is a constant only gives its selected
+			// input: `(i == 0) ? first : prev[i-1]`, unrolled for i = 0,
+			// has an `x` on the input it never takes.
+			RTLIL::IdString only;
+			if (cell->type == ID($mux)) {
+				RTLIL::State sel = const_value(cell->getPort(ID::S)[0]);
+				if (sel == RTLIL::State::S0 || sel == RTLIL::State::S1)
+					only = sel == RTLIL::State::S1 ? ID::B : ID::A;
+			}
 			for (auto &conn : cell->connections())
-				if (cell->input(conn.first))
+				if (cell->input(conn.first) && (only.empty() || conn.first == only))
 					for (auto bit : conn.second)
 						has_x = has_x || (bit.wire == nullptr && bit.data == RTLIL::State::Sx);
 			if (!has_x)

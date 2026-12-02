@@ -534,6 +534,9 @@ value" from being reported as a combinational loop.
   bits cover the rest) assigns on every path: no latch. So does a
   `unique case` / `priority case` (`full_case`): the designer says the items
   cover everything, and synthesis takes it so.
+- A latched variable that nothing observes is left out (shown by `-all`):
+  typically the index of a `for` loop in an `always_comb`, which a frontend
+  leaves behind as a wire once the loop is unrolled. `unused` reports it.
 - Latch cells are not reported.
 
 ## Clock usage

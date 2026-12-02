@@ -34,8 +34,18 @@ bool SyncModules::matches(const RTLIL::Module *module) const
 	std::string name = module_base_name(module);
 	std::string lower = name;
 	std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-	if (lower.find("_sync") != std::string::npos)
-		return true;
+	// By name, unless it holds a memory: `bsg_mem_1rw_sync` is a synchronous
+	// RAM, not a synchronizer.  A pattern of the white list still names it.
+	if (lower.find("_sync") != std::string::npos) {
+		bool memory = !module->memories.empty();
+		for (auto cell : const_cast<RTLIL::Module *>(module)->cells())
+			memory = memory || cell->type.in(ID($mem), ID($mem_v2), ID($memrd), ID($memrd_v2), ID($memwr), ID($memwr_v2));
+		for (auto &proc : module->processes)
+			for (auto sync : proc.second->syncs)
+				memory = memory || !sync->mem_write_actions.empty();
+		if (!memory)
+			return true;
+	}
 	for (auto &pattern : patterns)
 		if (patmatch(pattern.c_str(), name.c_str()))
 			return true;
