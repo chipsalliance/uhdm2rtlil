@@ -382,6 +382,8 @@ const ModuleSeq::Traced &ModuleSeq::trace(CombNode start, Trace mode) const
 						input = bit;
 					constant = constant || pin.role == PinRole::ConnectConst;
 				}
+			// Held at a constant by the constraints: no clock, no reset.
+			constant = constant || comb_.is_const(n);
 			if (input != BitId(-1)) {
 				add_all(result.roots, {root_id(LocalRoot::Port, input, 0, 0)});
 				add_all(result.direct_roots, {root_id(LocalRoot::Port, input, 0, 0)});
