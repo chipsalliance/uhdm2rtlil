@@ -75,6 +75,10 @@ enum class PinRole : uint8_t {
 
 const char *pin_role_name(PinRole role);
 
+// `$paramod\fifo\W=s32'...` as `fifo#(W=8)`: a module or cell type the way
+// the designer wrote it.  Any other name is returned unchanged.
+std::string readable_type_name(const std::string &name);
+
 struct Node {
 	NodeKind kind;
 	union {

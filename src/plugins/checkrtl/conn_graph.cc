@@ -341,7 +341,7 @@ std::string ModuleGraph::describe(const Pin &pin) const
 			       wire_bit_str(n.port, pin.offset));
 	case NodeKind::Cell:
 		return stringf("port %s[%d] of cell %s (%s)", module_->twines().unescaped_str(pin.port), pin.offset,
-			       n.cell->name.unescape(), n.cell->type.unescape());
+			       n.cell->name.unescape(), readable_type_name(n.cell->type.unescape()));
 	case NodeKind::Connect: {
 		auto &conn = module_->connections()[n.connect_index];
 		// A wide constant (a string, a table) is named by its width: nobody

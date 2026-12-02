@@ -114,6 +114,15 @@ constants (`if (rst) q <= 0; else ...`), or the synchronous reset pin of a
 flip-flop cell; a synchronous set or clear written that way is listed too.
 The level is the one of the signal the designer wrote: `if (!rst_n)` is
 `rst_n`, active low, looking through inverters of the same module.
+A synchronous reset that is a root of the design (an input, gated or not) is
+named by that root. One computed from registers (`if (start) cnt <= 0`) is a
+clear of its own and is named where it is, `u_uart.tx.start`: it is not the
+reset of the registers it is computed from.
+
+A clock that still reaches its root without going through a register is that
+clock, gated: the report counts its flops as "on a gated clock" and lists the
+registers the enable is computed from (through the latch of a clock-gating
+cell too). A clock that is a register output is a divided clock.
 
 `-json <file>` writes the same content for scripts: `rules`, `summary` (the
 counts, with the description of each rule), `clocks`, `resets` (name, `type`
@@ -134,8 +143,9 @@ The command always works in this order, and prints what each phase found.
    (`CombGraph::loop_of`), for the phases that follow.
 3. **Clock and reset tracing.** The design is elaborated and every clock and
    reset is traced to its root: the clock domains with their flip-flop bits
-   (on the clock itself, on a gated clock, on a divided clock, and the
-   registers that divide it), the memory write ports, and the resets,
+   (on the clock itself, on a gated clock with the registers its enable is
+   computed from, on a divided clock with the registers that divide it), the
+   memory write ports, and the resets,
    asynchronous and synchronous, with their active level. The report at the
    end lists them.
 4. **Checks.** Every rule that is enabled, then the report.
@@ -513,8 +523,10 @@ value" from being reported as a combinational loop.
   and shown by `-all` as kind `intended`. `read_verilog` marks such a process;
   `read_uhdm` does not carry the mark yet, so through it an `always_latch`
   block is reported like the others.
-- A `case` that happens to cover every value but has no `default` is reported:
-  the rule is structural.
+- A `case` with no `default` whose items are every value of the selector
+  (the 8 items of a 3-bit `case`) assigns on every path: no latch. So does a
+  `unique case` / `priority case` (`full_case`): the designer says the items
+  cover everything, and synthesis takes it so.
 - Latch cells are not reported.
 
 ## Clock usage
@@ -638,20 +650,28 @@ that meet on a net of their parent are not compared.
 longest combinational path that ends there, in levels (`checks/depth.cc`):
 
 - one level per operator cell (`$add`, `$mux`, `$eq` ...), whatever its width;
+- a chain of one associative operator (`a | b | c | d ...`: what a `case` item
+  with many labels, or a wide condition, becomes) counts as the balanced tree
+  synthesis makes of it: log2 of its number of operands, not one level each;
 - one level per assignment under a condition in an always block, and one more
   for every level of nesting of that condition;
 - nothing for a plain copy.
 
 It is a design-level measure. Each module is first summarised (the longest
-path from inside it to each output, and from its inputs to each output); the
-instances are then walked from the top, each receiving the levels already
-accumulated on its inputs. A path is so followed through module ports, from
+path from inside it to each output, and from each input port to each output:
+a long path from one input says nothing about the others); the instances are
+then walked from the top, each receiving the levels already accumulated on
+its inputs, and where in the design that path starts. A path is so followed through module ports, from
 the register or top-level input that launches it to the register or top-level
 output that captures it. A latch output starts a path; a combinational loop
 is cut.
 
-Paths longer than `-max-depth <n>` (default 40) are reported, one finding per
-captured signal, on its worst bit, with where the path comes from. This is an
+Paths longer than `-max-depth <n>` (default 40) are reported with the register
+(or top-level input) the path starts at, by its name in the design, the port
+it enters the instance on, and the named signals it goes through. The
+registers of one instance that end a path from the same start are one
+finding, on the deepest of them, with the others listed: they are one logic
+cone seen from each of its registers. This is an
 RTL estimate, not a timing analysis: a 64-bit adder and a 2-bit one are both
 one level. Loops unrolled by the frontend (`while`, `for` with `break`) are
 where the very long paths come from.

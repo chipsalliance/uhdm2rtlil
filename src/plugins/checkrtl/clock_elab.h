@@ -79,6 +79,7 @@ struct DesignCdc::Elab {
 		bool through_loop = false;
 		bool logic_then_register = false; // computed from register outputs
 		bool has_direct_root = false;     // reaches a root without going through a register
+		bool all_direct = false;          // ... and reaches none through a register
 	};
 
 	// Per instance.
@@ -201,7 +202,7 @@ struct DesignCdc::Elab {
 		GTrace result;
 		if (r.kind == ModuleSeq::LocalRoot::Internal) {
 			result.roots = {named_root(ci, r.bit)};
-			result.has_direct_root = true;
+			result.has_direct_root = result.all_direct = true;
 		} else if (r.kind == ModuleSeq::LocalRoot::Register) {
 			result.dividers = {named_root(ci, r.bit)};
 		} else if (r.kind == ModuleSeq::LocalRoot::Child) {
@@ -210,7 +211,7 @@ struct DesignCdc::Elab {
 				result = groot(uint32_t(child), r.child_root, mode);
 		} else if (inst.parent < 0) {
 			result.roots = {global_root(qualified(ci, bit_name(inst.seq->graph().sigbit(r.bit))))};
-			result.has_direct_root = true;
+			result.has_direct_root = result.all_direct = true;
 		} else {
 			// A pin of this instance: it is whatever the instance above
 			// connects to it.
@@ -227,7 +228,7 @@ struct DesignCdc::Elab {
 			}
 			if (!connected) { // a pin left open
 				result.roots = {global_root(qualified(ci, bit_name(port_bit)))};
-				result.has_direct_root = true;
+				result.has_direct_root = result.all_direct = true;
 			}
 		}
 		ctx[ci].groots_busy.erase(key);
@@ -249,9 +250,12 @@ struct DesignCdc::Elab {
 		result.through_logic = local.through_logic;
 		result.through_loop = local.through_loop;
 		result.logic_then_register = local.logic_then_register;
+		result.all_direct = local.dividers.empty();
 		for (uint32_t root : local.roots) {
 			const GTrace &up = groot(ci, root, mode);
 			merge(result, up);
+			if (!up.all_direct || std::find(local.direct_roots.begin(), local.direct_roots.end(), root) == local.direct_roots.end())
+				result.all_direct = false;
 			if (up.has_direct_root && std::find(local.direct_roots.begin(), local.direct_roots.end(), root) != local.direct_roots.end())
 				result.has_direct_root = true;
 		}
@@ -330,14 +334,22 @@ struct DesignCdc::Elab {
 				} else {
 					DomainInfo &info = dc.domains_[CLOCK][domain];
 					info.bits++;
-					if (!clock.dividers.empty())
+					// A clock that reaches its root without going through
+					// a register is that clock, gated: the registers on
+					// the way only compute the enable (a latch-based
+					// clock gate, a clock mux).  With no such path the
+					// clock is a register output: a divided clock.
+					bool gated = clock.has_direct_root && clock.through_logic;
+					if (gated)
+						info.gated_bits++;
+					else if (!clock.dividers.empty())
 						info.divided_bits++;
 					else if (clock.through_logic)
 						info.gated_bits++;
 					if (clock.through_loop)
 						info.loop_bits++;
 					for (uint32_t divider : clock.dividers)
-						info.dividers.insert(dc.root_names_[divider]);
+						(gated ? info.enables : info.dividers).insert(dc.root_names_[divider]);
 				}
 				DomainId rdomain = reset_domain(ci, reg);
 				ctx[ci].reg_domain[RESET][r] = rdomain;
@@ -354,12 +366,25 @@ struct DesignCdc::Elab {
 					info.low_bits += low;
 				}
 				if (reg.sync_reset != none) {
-					std::vector<uint32_t> roots = gtrace(ci, reg.sync_reset, Trace::Reset).roots;
+					// Named by its root when it is that root, gated or not;
+					// a signal computed from registers (`if (start) cnt <= 0`)
+					// is a clear of its own, named where it is.
+					GTrace sync = gtrace(ci, reg.sync_reset, Trace::Reset);
+					const std::vector<uint32_t> &roots = sync.roots;
 					std::string name;
 					for (uint32_t root : roots)
 						name += (name.empty() ? "" : ", ") + dc.root_names_[root];
-					if (roots.size() != 1)
-						name = roots.empty() ? qualified(ci, bit_name(seq->graph().sigbit(seq->graph().net_bits(NetId(reg.sync_reset))[0]))) : "{" + name + "}";
+					if (roots.empty() || !sync.all_direct) {
+						RTLIL::SigBit best;
+						for (BitId bit : seq->graph().net_bits(NetId(reg.sync_reset))) {
+							RTLIL::SigBit sig = seq->graph().sigbit(bit);
+							if (best.wire == nullptr || (sig.wire->name.isPublic() && !best.wire->name.isPublic()))
+								best = sig;
+						}
+						name = qualified(ci, bit_name(best));
+					} else if (roots.size() != 1) {
+						name = "{" + name + "}";
+					}
 					auto found = sync_reset_ids.find(name);
 					if (found == sync_reset_ids.end()) {
 						found = sync_reset_ids.emplace(name, dc.sync_resets_.size()).first;
