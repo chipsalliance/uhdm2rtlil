@@ -9,14 +9,13 @@ Violations: 3
   unused: a signal that is driven but never read, or not connected at all
     1. dut.m [127:32]  [unused]  dut.sv:5.16-5.17
         wire is driven but never used (96 bits) [same net as \m[1] [0]]; driven by: constant in
-        connect \m =
-        128'00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+        connect \m = a 128-bit constant
     2. dut.p [63:0]  [unused]  dut.sv:8.21-8.22
-        wire is driven but never used (64 bits); driven by: constant in connect \p =
-        128'00010010001101000101011001111000000100100011010001010110011110000001001000110100010101100111100000010010001101000101011001111000
+        wire is driven but never used (64 bits); driven by: constant in connect \p = a 128-bit
+        constant
     3. dut.p [127:96]  [unused]  dut.sv:8.21-8.22
-        wire is driven but never used (32 bits); driven by: constant in connect \p =
-        128'00010010001101000101011001111000000100100011010001010110011110000001001000110100010101100111100000010010001101000101011001111000
+        wire is driven but never used (32 bits); driven by: constant in connect \p = a 128-bit
+        constant
 
 Summary
   rule           violations   waived

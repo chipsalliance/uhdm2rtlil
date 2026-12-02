@@ -8,14 +8,14 @@ Violations: 5
 
   unused: a signal that is driven but never read, or not connected at all
     1. packed_array_struct.arr [23:0]  [unused]  dut.sv:17.17-17.20
-        wire is driven but never used (24 bits); driven by: constant in connect \arr =
-        168'000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+        wire is driven but never used (24 bits); driven by: constant in connect \arr = a 168-bit
+        constant
     2. packed_array_struct.arr [119:56]  [unused]  dut.sv:17.17-17.20
-        wire is driven but never used (64 bits); driven by: constant in connect \arr =
-        168'000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+        wire is driven but never used (64 bits); driven by: constant in connect \arr = a 168-bit
+        constant
     3. packed_array_struct.arr [167:136]  [unused]  dut.sv:17.17-17.20
-        wire is driven but never used (32 bits); driven by: constant in connect \arr =
-        168'000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+        wire is driven but never used (32 bits); driven by: constant in connect \arr = a 168-bit
+        constant
     4. packed_array_struct.clk  [unused]  dut.sv:7.18-7.21
         input port is never used (1 bit)
     5. packed_array_struct.scalar_sig [23:0]  [unused]  dut.sv:16.17-16.27

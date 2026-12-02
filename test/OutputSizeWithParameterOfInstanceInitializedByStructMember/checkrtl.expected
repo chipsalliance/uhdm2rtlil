@@ -14,8 +14,7 @@ Violations: 2
   unused: a signal that is driven but never read, or not connected at all
     1. otp_ctrl_ecc_reg.a [127:16]  [unused]  dut.sv:4.29-4.30
         output port is not read by any instance of the module (112 bits); driven by: constant in
-        connect \a =
-        128'11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111
+        connect \a = a 128-bit constant
 
 Summary
   rule           violations   waived
