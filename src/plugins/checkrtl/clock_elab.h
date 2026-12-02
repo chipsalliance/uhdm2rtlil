@@ -15,8 +15,12 @@ namespace checkrtl {
 
 inline void add_all(std::vector<uint32_t> &into, const std::vector<uint32_t> &from)
 {
+	// Both are sorted: merge, do not sort again.
+	if (from.empty())
+		return;
+	size_t middle = into.size();
 	into.insert(into.end(), from.begin(), from.end());
-	std::sort(into.begin(), into.end());
+	std::inplace_merge(into.begin(), into.begin() + middle, into.end());
 	into.erase(std::unique(into.begin(), into.end()), into.end());
 }
 
