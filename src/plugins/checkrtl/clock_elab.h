@@ -236,11 +236,13 @@ struct DesignCdc::Elab {
 	}
 
 	// A net of an instance, traced to the design's roots.
-	GTrace gtrace(uint32_t ci, CombNode net, Trace mode)
+	// (a reference into the memo of the instance: it stays valid)
+	const GTrace &gtrace(uint32_t ci, CombNode net, Trace mode)
 	{
-		GTrace result;
+		static const GTrace nothing;
 		if (net == none)
-			return result;
+			return nothing;
+		GTrace result;
 		// Thousands of flip-flop bits share one clock net: trace it once.
 		auto key = std::make_pair(net, int(mode));
 		auto memo = ctx[ci].gtraces.find(key);
@@ -261,8 +263,7 @@ struct DesignCdc::Elab {
 		}
 		for (uint32_t divider : local.dividers)
 			merge(result, groot(ci, divider, mode));
-		ctx[ci].gtraces[key] = result;
-		return result;
+		return ctx[ci].gtraces[key] = std::move(result);
 	}
 
 	// A clock with several roots is usually one clock and its enables
@@ -307,7 +308,7 @@ struct DesignCdc::Elab {
 		for (uint32_t ci = 0; ci < ctx.size(); ci++) {
 			const ModuleSeq *seq = dc.instances_[ci].seq;
 			auto note = [&](CombNode clock) {
-				std::vector<uint32_t> roots = gtrace(ci, clock, Trace::Clock).roots;
+				const std::vector<uint32_t> &roots = gtrace(ci, clock, Trace::Clock).roots;
 				if (roots.size() == 1)
 					clock_candidates.insert(roots[0]);
 			};
@@ -326,7 +327,7 @@ struct DesignCdc::Elab {
 			for (size_t r = 0; r < seq->regs().size(); r++) {
 				const ModuleSeq::Reg &reg = seq->regs()[r];
 				dc.register_bits_++;
-				GTrace clock = gtrace(ci, reg.clock, Trace::Clock);
+				const GTrace &clock = gtrace(ci, reg.clock, Trace::Clock);
 				DomainId domain = domain_of(CLOCK, clock.roots);
 				ctx[ci].reg_domain[CLOCK][r] = domain;
 				if (domain == kNoDomain) {
@@ -369,7 +370,7 @@ struct DesignCdc::Elab {
 					// Named by its root when it is that root, gated or not;
 					// a signal computed from registers (`if (start) cnt <= 0`)
 					// is a clear of its own, named where it is.
-					GTrace sync = gtrace(ci, reg.sync_reset, Trace::Reset);
+					const GTrace &sync = gtrace(ci, reg.sync_reset, Trace::Reset);
 					const std::vector<uint32_t> &roots = sync.roots;
 					std::string name;
 					for (uint32_t root : roots)
@@ -968,6 +969,7 @@ struct DesignCdc::Elab {
 	{
 		enabled = rules;
 		report_all = all_unreset = all;
+		Profile &profile = Profile::get();
 		find_partial_resets();
 		// Every rule here needs the clock launch domains; `rdc` also needs
 		// the reset ones.
@@ -977,18 +979,24 @@ struct DesignCdc::Elab {
 				clkdata_instance(*this, ci);
 		if (wants("clkdata"))
 			clkdata_finish(*this);
+		profile.lap("4 clkdata");
 		for (uint32_t ci = 0; ci < ctx.size(); ci++)
 			if (!dc.instances_[ci].trusted && wants("clkgate"))
 				clkgate_instance(*this, ci);
+		profile.lap("4 clkgate");
 		for (uint32_t ci = 0; ci < ctx.size(); ci++)
 			if (wants("looppath"))
 				looppath_instance(*this, ci);
+		profile.lap("4 looppath");
 		if (wants("depth"))
 			depth_run(*this, dc.max_depth);
+		profile.lap("4 depth");
 		if (wants("connspec"))
 			connspec_run(*this);
+		profile.lap("4 connspec");
 		if (wants("power"))
 			power_run(*this);
+		profile.lap("4 power");
 		bool want_tags = wants("reconv") || wants("cdcbus");
 		bool want_clock = wants("cdc") || wants("rdc") || wants("rstsync") || want_tags;
 		bool want_reset = wants("rdc");
@@ -1001,6 +1009,7 @@ struct DesignCdc::Elab {
 			if (want_reset)
 				summarize_outputs(ci, RESET);
 		}
+		profile.lap("4 launch domains");
 		for (uint32_t ci = 0; ci < ctx.size(); ci++) {
 			bool trusted = dc.instances_[ci].trusted;
 			Launch clocks = propagate(ci, CLOCK, true);
@@ -1021,8 +1030,10 @@ struct DesignCdc::Elab {
 		}
 		if (wants("rstsync"))
 			rstsync_finish(*this);
+		profile.lap("4 cdc, rdc, rstsync");
 		if (want_tags)
 			trace_synchronized();
+		profile.lap("4 reconv, cdcbus");
 	}
 
 	// Carry every synchronized signal through logic and ports, and look at

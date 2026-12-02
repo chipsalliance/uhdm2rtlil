@@ -38,7 +38,7 @@ Violations: 237
         cpu.tcb_ifu.req [36], enters this instance on sub.trn after 49 levels; 1 more register of
         this instance ends a path from the same start: man.vld (48) (in instance tcb_lsu_register)
     8. r5p_degu_soc_top.tcb_ifm.dly[1].req_tmp [0]  [path]
-        the longest combinational path into this register is 65 levels deep (limit 40); it starts at
+        the longest combinational path into this register is 63 levels deep (limit 40); it starts at
         cpu.tcb_ifu.req [36] and goes through tcb_ifu.rsp [3], tcb_ifu.req [38], tcb_ifm.req [0]; 9
         more registers of this instance end a path from the same start: tcb_ifu.dly[1].req_tmp (58),
         tcb_lsm.dly[1].req_tmp (53), tcb_lsd[0].dly[1].req_tmp (50), tcb_lsd[1].dly[1].req_tmp (50),

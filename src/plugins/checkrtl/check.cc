@@ -1,5 +1,8 @@
 // checkrtl: finding reporter and the list of checks.  See check.h.
 
+#include <chrono>
+#include <cstring>
+#include <fstream>
 #include "check.h"
 #include "clock_domains.h"
 
@@ -53,6 +56,7 @@ static bool waived_by_attribute(const RTLIL::Wire *wire, const std::string &rule
 
 void Reporter::report(Finding finding)
 {
+	std::lock_guard<std::mutex> lock(mutex_);
 	if (finding.bits == 0)
 		finding.bits = finding.hi - finding.lo + 1;
 	std::string module = module_base_name(finding.module);
@@ -85,6 +89,62 @@ void Reporter::report(Finding finding)
 		total_++;
 	}
 	findings_.push_back(std::move(finding));
+}
+
+namespace {
+
+double now_seconds()
+{
+	return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// `VmRSS` / `VmHWM` of /proc/self/status, in kB; 0 where there is no /proc.
+long status_kb(const char *field)
+{
+	std::ifstream in("/proc/self/status");
+	std::string line;
+	while (std::getline(in, line))
+		if (line.compare(0, strlen(field), field) == 0)
+			return atol(line.c_str() + strlen(field) + 1);
+	return 0;
+}
+
+} // namespace
+
+Profile &Profile::get()
+{
+	static Profile profile;
+	return profile;
+}
+
+void Profile::start()
+{
+	steps_.clear();
+	t0_ = last_ = now_seconds();
+	last_rss_ = status_kb("VmRSS");
+}
+
+void Profile::lap(const std::string &step)
+{
+	double now = now_seconds();
+	long rss = status_kb("VmRSS");
+	auto it = std::find_if(steps_.begin(), steps_.end(), [&](const Step &s) { return s.name == step; });
+	if (it == steps_.end()) {
+		steps_.push_back(Step{step});
+		it = steps_.end() - 1;
+	}
+	it->seconds += now - last_;
+	it->grown_kb += rss - last_rss_;
+	last_ = now;
+	last_rss_ = rss;
+}
+
+void Profile::print() const
+{
+	log("\ncheckrtl resources: %.2f s, peak memory of the process %ld MB\n", now_seconds() - t0_, status_kb("VmHWM") / 1024);
+	for (auto &step : steps_)
+		if (step.seconds >= 0.005 || step.grown_kb >= 1024 || step.grown_kb <= -1024)
+			log("  %-34s %8.2f s  %+7ld MB\n", step.name, step.seconds, step.grown_kb / 1024);
 }
 
 std::string readable_module_name(const RTLIL::Module *module)

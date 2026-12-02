@@ -49,6 +49,7 @@ Options (`help checkrtl` prints the same list):
 | `-connections <file.json>` | For `connspec`: the connections the design must or must not have. |
 | `-power <file.json>` | For `power`: the power domains and the isolation cell modules. |
 | `-max-depth <n>` | For `depth`: report combinational paths of more than `<n>` levels (default 40). |
+| `-mt <n>` | Use up to `<n>` threads (0 to 512, or `max`; default 1), like the Surelog option of the same name. See [Runtime and memory](#runtime-and-memory). |
 | `-max-pins <n>` | Name at most `n` drivers or users per finding (default 3). |
 | `-assert` | Fail if there is any finding. |
 | `-expect <id> <n>` | Fail unless rule `<id>` has exactly `n` findings. Used by the tests. |
@@ -657,14 +658,16 @@ longest combinational path that ends there, in levels (`checks/depth.cc`):
   for every level of nesting of that condition;
 - nothing for a plain copy.
 
-It is a design-level measure. Each module is first summarised (the longest
-path from inside it to each output, and from each input port to each output:
-a long path from one input says nothing about the others); the instances are
-then walked from the top, each receiving the levels already accumulated on
-its inputs, and where in the design that path starts. A path is so followed through module ports, from
-the register or top-level input that launches it to the register or top-level
-output that captures it. A latch output starts a path; a combinational loop
-is cut.
+A path does not stop at a module boundary, so the measure is taken on the
+design graph, not module by module: one node per net of every instance, the
+combinational arcs of each instance, and an arc of no weight across every
+port connection, both ways (parent net to child input, child output to parent
+net). A module instantiated ten times is ten sets of nodes, because the same
+register ends a different path in each. The longest path to every node is one
+depth-first pass over that graph, from the register or top-level input that
+launches a path to the register or top-level output that captures it. A latch
+output starts a path; a combinational loop is cut. The cost is 13 bytes per
+node of the elaborated design.
 
 Paths longer than `-max-depth <n>` (default 40) are reported with the register
 (or top-level input) the path starts at, by its name in the design, the port
@@ -675,6 +678,53 @@ cone seen from each of its registers. This is an
 RTL estimate, not a timing analysis: a 64-bit adder and a 2-bit one are both
 one level. Loops unrolled by the frontend (`while`, `for` with `break`) are
 where the very long paths come from.
+
+## Runtime and memory
+
+After the report, the command prints where its time and memory went, one line
+per step (steps under 5 ms are left out):
+
+```
+checkrtl resources: 4.10 s, peak memory of the process 181 MB
+  1 combinational graph                  0.17 s       +0 MB
+  3 elaboration and tracing              0.27 s       +0 MB
+  4 depth                                1.30 s      +48 MB
+  4 launch domains                       0.85 s       +0 MB
+  4 cdc, rdc, rstsync                    1.22 s      +32 MB
+```
+
+The digit is the phase; the memory column is how much the resident memory of
+the process grew during the step.
+
+The work is of two kinds:
+
+- **per module**: the connectivity graph, the combinational graph, the loop
+  analysis and the module-level rules. Their cost grows with the number of
+  distinct modules. They are independent from one module to the next (the
+  combinational graph of a module only needs the ones of the modules it
+  instantiates, so the hierarchy is built one level at a time, leaves first),
+  and `-mt <n>` runs them on `<n>` threads.
+- **per instance**: the elaboration, the clock and reset tracing and the
+  design-level rules (`cdc`, `rdc`, `depth` ...). Their cost grows with the
+  number of instances. They walk one graph of the whole design and stay on one
+  thread.
+
+The report does not depend on the number of threads: the findings are sorted
+before they are printed, and the sweep checks it (`checkrtl_sweep.py --mt 4
+--strict` compares every report with the one recorded single-threaded).
+
+Measured on 64 Ibex cores under one wrapper (2,400 instances, 12 million
+nodes in the design graph), on a 32-thread machine:
+
+| Design | `-mt 1` | `-mt 4` | `-mt max` | memory used by checkrtl |
+| --- | --- | --- | --- | --- |
+| modules shared (30 modules) | 4.1 s | 3.9 s | 4.0 s | about 80 MB |
+| every instance its own module (`uniquify`: 2,398 modules, 4.7 M wire bits) | 27 s | 12.5 s | 8.6 s | about 1 GB |
+
+With shared modules nearly all the time is per instance (`depth`, `cdc`), and
+threads do not help. With many distinct modules the per-module steps dominate
+(the combinational graph alone goes from 11.4 s to 0.8 s), and what is left
+is the per-instance part and the liveness analysis, which is also serial.
 
 ## State machines
 

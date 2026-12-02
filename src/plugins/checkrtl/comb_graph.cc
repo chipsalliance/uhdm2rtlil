@@ -711,8 +711,32 @@ const std::vector<BitId> &CombGraph::output_deps(BitId output_bit) const
 
 DesignCombGraph::DesignCombGraph(const DesignGraph &design)
 {
-	for (auto graph : design.bottom_up())
-		graphs_[graph] = std::make_unique<CombGraph>(*graph, design, *this);
+	// A module needs the graphs of the modules it instantiates (an instance
+	// stands as its input-to-output dependencies), and nothing else: the
+	// modules of one level of the hierarchy are built together, the leaves
+	// first.  Every slot exists before the first thread starts, so the map
+	// itself is only read.
+	std::vector<const ModuleGraph *> order = design.bottom_up();
+	std::unordered_map<const ModuleGraph *, int> level;
+	std::vector<std::vector<const ModuleGraph *>> levels;
+	for (auto graph : order) {
+		int l = 0;
+		for (auto cell : graph->module()->cells())
+			if (RTLIL::Module *child = graph->module()->design->module(cell->type))
+				if (const ModuleGraph *child_graph = design.graph(child))
+					l = std::max(l, level[child_graph] + 1);
+		level[graph] = l;
+		if (size_t(l) >= levels.size())
+			levels.resize(l + 1);
+		levels[l].push_back(graph);
+		graphs_[graph] = nullptr;
+	}
+	for (auto &same_level : levels) {
+		std::vector<std::unique_ptr<CombGraph> *> slots;
+		for (auto graph : same_level)
+			slots.push_back(&graphs_[graph]);
+		parallel_for(same_level.size(), [&](size_t i) { *slots[i] = std::make_unique<CombGraph>(*same_level[i], design, *this); });
+	}
 }
 
 const CombGraph *DesignCombGraph::of(const ModuleGraph *graph) const
