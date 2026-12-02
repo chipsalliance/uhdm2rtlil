@@ -10,6 +10,8 @@
 read_uhdm @UHDM@
 hierarchy -check -top rdc
 checkrtl -rule rdc -rule cdc -expect rdc 4 -expect cdc 0
+# waivers apply to rdc like to any rule: b4, and the crossing inside r_rx
+checkrtl -rule rdc -waivers rdc_waivers.json -expect rdc 2
 design -reset
 # and through read_verilog
 read_verilog -sv rdc.sv
