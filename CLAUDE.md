@@ -1387,6 +1387,22 @@ process an `always`.  Two VHDL shapes need the reader's help:
   `To_bitvector`, float/fixed_pkg `to_sulv` / `to_slv`, ... copy the bits
   of a two-state value; their inlined element-wise bodies returned 0.
   test/vhdl_alias_next_when.
+* **VHDL libraries** (Surelog #4525): an entity analyzed into a library
+  other than `work` (`-map libs.map`, `--work=<lib>`) is the definition
+  `<lib>@<entity>`; `work@<entity>` is unchanged.  The reader strips only
+  `work@`, so such an entity is the RTLIL module `\<lib>@<entity>` and two
+  same-named entities in two libraries stay two modules.  That spelling is
+  deliberate: a `.` would read as hierarchy, and the definition's own
+  objects are `<lib>@<entity>.<name>`, the same shape as `work@...`.
+  test/vhdl_two_libraries (GhdlSynth issue3094 is the upstream case).
+
+* **VHDL `report` is not imported** (Surelog #4526 lowers it to $display /
+  $warning / $error / $fatal): its message builds strings -- user functions
+  over package constants, OSVVM's protected types -- that failed whole
+  reads when inlined only to be printed (NvcRegress bounds45), and GHDL's
+  synthesis drops it too.  Concurrent and sequential ASSERTS stay imported
+  as $check: they are the design's properties.  A `%t` whose argument is
+  not $time / $realtime (a VHDL time value) prints as `%d`.
 
 **The oracle is GHDL.**  read_verilog, read_slang and Verilator cannot read
 VHDL, so a VHDL test names its reference in project.f:
@@ -1425,12 +1441,12 @@ Tests: test/vhdl_counter, test/vhdl_mixed.
 source copied: `test/VHDL/run_vhdl_tests.py` finds every VHDL test of the
 Surelog submodule through its `.sl` command file (one case per line of a
 `-batch` test: GhdlGna, GhdlSynth, GhdlVests, NvcRegress, NvcUnit, ... --
-13,172 cases, 1,691 of them `*Cob` variants whose top-level signals are
+14,091 cases, 2,608 of them `*Cob` variants whose top-level signals are
 ports), runs Surelog and then `read_uhdm; proc; check`.  A case Surelog
-rejects never reaches the reader and is only counted (1,076); a case that
+rejects never reaches the reader and is only counted (1,045); a case that
 reaches it and fails is listed in `test/VHDL/expected.txt`, a ratchet in both
-directions like the other lists (483 at Surelog b6615870; the commonest
-by far, 261, is `unsupported VHDL clocked-process shape`: a clocked process
+directions like the other lists (510 at Surelog aac5896e; the commonest
+by far, 270, is `unsupported VHDL clocked-process shape`: a clocked process
 the edge lowering does not recognise yet -- several edge tests in one
 process, `q <= d when rising_edge(clk)`, an edge `if` beside other
 statements, #2027.  The reader refuses to inline IEEE `rising_edge` /
@@ -1447,7 +1463,7 @@ case, read_uhdm does not; clk2fflogic, `sat -set-init-zero -seq 20`).
 Of the 13 the bare-reset lowering closed, 2 were wrong netlists
 (#2006, #2007).  A case whose design is EMPTY after the read
 (packages only, a top generic with no default) is `no-top`, not `pass`
-(782): the script ends with `tee -o modules.txt ls`, which prints nothing
+(753): the script ends with `tee -o modules.txt ls`, which prints nothing
 for an empty design.  `-k @FILE` runs exactly the cases listed in FILE.  It is NOT part of
 run_all_tests.sh or the PR gate: the full run takes about 40 minutes on 8
 jobs.  `sweep-vhdl.yml` runs it every other day in four shards (`--shard
