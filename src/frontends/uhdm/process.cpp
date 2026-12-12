@@ -11954,6 +11954,17 @@ void UhdmImporter::unroll_foreach(const UHDM::foreach_stmt* fe,
 }
 
 // Import statement for combinational context
+// The bit a `continue` sets its per-site flag to: 1, or VHDL's `next when
+// c` condition, read with the block's in-flight values like an if condition.
+RTLIL::SigSpec UhdmImporter::continue_condition_bit(const any* stmt) {
+    auto cs = dynamic_cast<const UHDM::continue_stmt*>(stmt);
+    if (!cs || !cs->Condition()) return RTLIL::SigSpec(RTLIL::State::S1);
+    RTLIL::SigSpec c = import_condition(cs->Condition(), current_comb_process ? &current_comb_values : nullptr);
+    if (c.size() == 0) return RTLIL::SigSpec(RTLIL::State::S1);
+    if (c.size() > 1) c = module->ReduceBool(NEW_ID, c);
+    return c;
+}
+
 void UhdmImporter::import_statement_comb(const any* uhdm_stmt, RTLIL::Process* proc) {
     if (in_initial_block && initial_unroll_over_budget()) return;
     if (!uhdm_stmt)
@@ -12909,12 +12920,13 @@ void UhdmImporter::import_statement_comb(const any* uhdm_stmt, RTLIL::Process* p
             // continue; ... violation[si] = TRUE;`) flagged a conflict for
             // every lane (153 co-sim divergences, read_slang clean).  Same
             // per-site flag as `break`, without the iteration's break flag.
+            // VHDL's `next when c` sets it to c.
             if (!current_break_flag.empty() && proc) {
                 RTLIL::Wire* bs = module->addWire(NEW_ID, 1);
                 proc->root_case.actions.push_back(
                     RTLIL::SigSig(RTLIL::SigSpec(bs), RTLIL::SigSpec(RTLIL::State::S0)));
                 proc->root_case.actions.push_back(
-                    RTLIL::SigSig(RTLIL::SigSpec(bs), RTLIL::SigSpec(RTLIL::State::S1)));
+                    RTLIL::SigSig(RTLIL::SigSpec(bs), continue_condition_bit(uhdm_stmt)));
                 current_break_sites.push_back(RTLIL::SigSpec(bs));
             }
             break;
@@ -26272,7 +26284,7 @@ void UhdmImporter::import_statement_comb(const any* uhdm_stmt, RTLIL::CaseRule* 
                 current_comb_process->root_case.actions.push_back(
                     RTLIL::SigSig(RTLIL::SigSpec(bs), RTLIL::SigSpec(RTLIL::State::S0)));
                 case_rule->actions.push_back(
-                    RTLIL::SigSig(RTLIL::SigSpec(bs), RTLIL::SigSpec(RTLIL::State::S1)));
+                    RTLIL::SigSig(RTLIL::SigSpec(bs), continue_condition_bit(uhdm_stmt)));
                 current_break_sites.push_back(RTLIL::SigSpec(bs));
             }
             break;

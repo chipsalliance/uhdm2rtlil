@@ -1,0 +1,32 @@
+# numeric_std shifts and rotates, equivalent to GHDL's own synthesis.
+read_uhdm slpp_all/surelog.uhdm
+hierarchy -check -top vhdl_numeric_std_rotate
+proc; flatten; opt_clean
+check -assert
+# srs / srn: arithmetic right shifts, values from GHDL's simulator
+sat -verify -set d 8'b11000000 -prove srs 8'b11111000
+sat -verify -set d 8'b01100100 -prove srs 8'b00001100
+sat -verify -set d 8'b10011010 -set n 4'd5 -prove srn 8'b11111100
+sat -verify -set d 8'b01011010 -set n 4'd2 -prove srn 8'b00010110
+sat -verify -set d 8'b10000000 -set n 4'd9 -prove srn 8'b11111111
+# counts >= length (8): rotations by COUNT mod 8, shifts all fill
+sat -verify -set d 8'b01110000 -set n 4'd12 -prove rln 8'b00000111 -prove rrn 8'b00000111 -prove sl 8'b00000000 -prove sru 8'b00000000
+sat -verify -set d 8'b10010011 -set n 4'd9 -prove rln 8'b00100111 -prove rrn 8'b11001001
+rename vhdl_numeric_std_rotate gate
+design -stash gate
+read_verilog -sv ghdl_ref.v
+hierarchy -check -top vhdl_numeric_std_rotate
+proc; flatten; opt_clean
+rename vhdl_numeric_std_rotate gold
+design -stash gold
+design -copy-from gold -as gold gold
+design -copy-from gate -as gate gate
+# srs / srn are proven above; GHDL's netlist has them as logical shifts
+delete gold/w:srs gate/w:srs gold/w:srn gate/w:srn
+# Combinational: a full SAT miter (equiv_make cannot pair GHDL's rotation
+# network with ours), over counts below the length -- GHDL's synthesis also
+# gets ROTATE_RIGHT by a count >= length wrong (its simulator rotates by
+# COUNT mod length, as we do; proven by value above).
+miter -equiv -flatten -make_assert gold gate miter
+hierarchy -top miter
+sat -verify -prove-asserts -set in_n[3] 1'0 miter

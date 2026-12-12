@@ -1907,6 +1907,17 @@ struct UhdmImporter {
     RTLIL::SigSpec import_part_select(const UHDM::part_select* uhdm_part, const UHDM::scope* inst = nullptr, const std::map<std::string, RTLIL::SigSpec>* input_mapping = nullptr);
     void apply_block_local_range(RTLIL::Wire* w, const UHDM::any* var);
     bool attribute_prefix_range(const UHDM::any* prefix, int& left, int& right);
+    // The index range an UNCONSTRAINED formal (`v : std_logic_vector`) takes
+    // from its actual for the call being inlined (VHDL: the formal's bounds
+    // are the actual's), keyed by its io_decl.  Read by attribute_prefix_range
+    // so `v'range` / `v'left` inside the body fold.
+    std::map<const UHDM::any*, std::pair<int, int>> unconstrained_formal_range_;
+    RTLIL::SigSpec continue_condition_bit(const UHDM::any* stmt);
+    // The width of a VHDL function's UNCONSTRAINED vector result (`return
+    // std_logic_vector`), from its actuals: the widest actual passed to an
+    // unconstrained vector formal (#2013).  -1 when the return is
+    // constrained, or no such formal exists.
+    int vhdl_unconstrained_return_width(const UHDM::function* f, const std::vector<RTLIL::SigSpec>& args);
     RTLIL::SigSpec import_attribute_name(const UHDM::attribute_name* an);
     RTLIL::SigSpec import_bit_select(const UHDM::bit_select* uhdm_bit, const UHDM::scope* inst = nullptr, const std::map<std::string, RTLIL::SigSpec>* input_mapping = nullptr);
     RTLIL::SigSpec import_bit_select_inner(const UHDM::bit_select* uhdm_bit, const UHDM::scope* inst, const std::map<std::string, RTLIL::SigSpec>* input_mapping);

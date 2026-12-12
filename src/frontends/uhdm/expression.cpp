@@ -721,6 +721,7 @@ void UhdmImporter::process_stmt_to_case(const any* stmt, RTLIL::CaseRule* case_r
                     std::vector<std::string> keys;
                     if (guard_live && input_mapping.count("$__ret_taken$")) keys.push_back("$__ret_taken$");
                     if (brk_live && input_mapping.count("$__brk_taken$")) keys.push_back("$__brk_taken$");
+                    if (brk_live && input_mapping.count("$__cont_taken$")) keys.push_back("$__cont_taken$");
                     if (!keys.empty())
                         process_stmt_guarded(s, case_rule, result_wire, input_mapping, func_name, temp_counter, func_call_context, local_var_widths, keys);
                     else
@@ -790,6 +791,7 @@ void UhdmImporter::process_stmt_to_case(const any* stmt, RTLIL::CaseRule* case_r
                     std::vector<std::string> keys;
                     if (guard_live && input_mapping.count("$__ret_taken$")) keys.push_back("$__ret_taken$");
                     if (brk_live && input_mapping.count("$__brk_taken$")) keys.push_back("$__brk_taken$");
+                    if (brk_live && input_mapping.count("$__cont_taken$")) keys.push_back("$__cont_taken$");
                     if (!keys.empty())
                         process_stmt_guarded(s, case_rule, result_wire, input_mapping, func_name, temp_counter, func_call_context, local_var_widths, keys);
                     else
@@ -2712,8 +2714,46 @@ void UhdmImporter::process_stmt_to_case(const any* stmt, RTLIL::CaseRule* case_r
                     }
                 }
                 
-                // Extract condition: i < end_value or i <= end_value
+                // A VHDL range loop, `for i in v'range` -- Surelog lowers it to
+                // `i := v'left; while (i >= v'low) and (i <= v'high); i := i +
+                // (v'ascending ? 1 : -1)`.  The bounds fold once v's range is
+                // known (an unconstrained formal takes the actual's, #2023);
+                // the direction is that of the range: down when the loop does
+                // not start at the low bound.
+                bool vhdl_range_loop = false;
                 if (can_unroll && condition->UhdmType() == uhdmoperation) {
+                    auto cop = any_cast<const operation*>(condition);
+                    if ((cop->VpiOpType() == vpiLogAndOp || cop->VpiOpType() == vpiBitAndOp) &&
+                        cop->Operands() && cop->Operands()->size() == 2) {
+                        auto is_var = [&](const any* e) {
+                            return e && (e->UhdmType() == uhdmref_obj || e->UhdmType() == uhdmref_var) &&
+                                   std::string(e->VpiName()) == loop_var_name;
+                        };
+                        int64_t lo = 0, hi = 0;
+                        bool have_lo = false, have_hi = false;
+                        for (auto t : *cop->Operands()) {
+                            if (t->UhdmType() != uhdmoperation) continue;
+                            auto top = any_cast<const operation*>(t);
+                            if (!top->Operands() || top->Operands()->size() != 2 ||
+                                !is_var((*top->Operands())[0]))
+                                continue;
+                            RTLIL::SigSpec b = import_expression(
+                                any_cast<const expr*>((*top->Operands())[1]), &input_mapping);
+                            if (!b.is_fully_const() || !b.is_fully_def() || b.empty()) continue;
+                            if (top->VpiOpType() == vpiGeOp) { lo = b.as_const().as_int(true); have_lo = true; }
+                            if (top->VpiOpType() == vpiLeOp) { hi = b.as_const().as_int(true); have_hi = true; }
+                        }
+                        if (have_lo && have_hi) {
+                            vhdl_range_loop = true;
+                            inclusive = true;
+                            downward = start_value != lo;
+                            end_value = downward ? lo : hi;
+                            if (hi < lo) can_unroll = false;   // a null range: no iteration
+                        }
+                    }
+                }
+                // Extract condition: i < end_value or i <= end_value
+                if (!vhdl_range_loop && can_unroll && condition->UhdmType() == uhdmoperation) {
                     const operation* cond_op = any_cast<const operation*>(condition);
                     int op_type = cond_op->VpiOpType();
                     
@@ -2969,6 +3009,9 @@ void UhdmImporter::process_stmt_to_case(const any* stmt, RTLIL::CaseRule* case_r
                 // A downward condition (i > M / i >= M) with a mis-parsed
                 // increment sign would spin forever; force the sign to match.
                 if (downward && increment > 0) increment = -increment;
+                // A VHDL range loop steps by one in the range's direction (the
+                // `'ascending ? 1 : -1` step can read as an unsigned -1).
+                if (vhdl_range_loop) increment = downward ? -1 : 1;
                 
                 if (mode_debug) {
                     log("DEBUG: Loop unroll check: can_unroll=%d, start=%lld, end=%lld, increment=%lld\n",
@@ -3144,6 +3187,16 @@ void UhdmImporter::process_stmt_to_case(const any* stmt, RTLIL::CaseRule* case_r
                         if (ob != input_mapping.end()) { had_outer_brk = true; outer_brk = ob->second; }
                         input_mapping["$__brk_taken$"] = RTLIL::SigSpec(RTLIL::State::S0, 1);
                     }
+                    // `continue` (VHDL `next [when c]`) in the body: a flag
+                    // reset to 0 at the start of EVERY iteration, guarding
+                    // only the rest of that iteration.  It was ignored, so
+                    // the statements after it still ran (GhdlSynth loop05).
+                    bool had_outer_cont = false;
+                    RTLIL::SigSpec outer_cont;
+                    if (body_breaks) {
+                        auto oc = input_mapping.find("$__cont_taken$");
+                        if (oc != input_mapping.end()) { had_outer_cont = true; outer_cont = oc->second; }
+                    }
                     for (int64_t i = start_value;
                          downward ? (i >= loop_end) : (i <= loop_end);
                          i += increment) {
@@ -3206,6 +3259,7 @@ void UhdmImporter::process_stmt_to_case(const any* stmt, RTLIL::CaseRule* case_r
                         // undriven) and the row diverged from cycle 0 on every
                         // port bit (290 co-sim divergences, read_slang clean).
                         std::map<std::string, RTLIL::SigSpec> iter_entry_mapping;
+                        if (body_breaks) input_mapping["$__cont_taken$"] = RTLIL::SigSpec(RTLIL::State::S0, 1);
                         if (is_accumulative) iter_entry_mapping = input_mapping;
                         {
                             std::vector<std::string> keys;
@@ -3339,6 +3393,8 @@ void UhdmImporter::process_stmt_to_case(const any* stmt, RTLIL::CaseRule* case_r
                         }
                         if (had_outer_brk) input_mapping["$__brk_taken$"] = outer_brk;
                         else input_mapping.erase("$__brk_taken$");
+                        if (had_outer_cont) input_mapping["$__cont_taken$"] = outer_cont;
+                        else input_mapping.erase("$__cont_taken$");
                     }
                     
                     // Loop has been unrolled into the case rule
@@ -3396,16 +3452,37 @@ void UhdmImporter::process_stmt_to_case(const any* stmt, RTLIL::CaseRule* case_r
         break;
     }
 
-    case uhdmbreak_stmt: {
+    case uhdmbreak_stmt:
+    case uhdmcontinue_stmt: {
         // `break` inside an unrolled loop: mark the loop's flag taken (an
         // SSA value, phi-merged by the enclosing if/else/case) so the rest
         // of this iteration and every later one go dead, and the loop
         // variable's post-loop value picks this iteration (see the for_stmt
-        // case).  Outside a loop that declared the flag there is nothing to
-        // do.
-        auto bg = input_mapping.find("$__brk_taken$");
-        if (bg != input_mapping.end())
+        // case).  `continue` sets the per-iteration flag instead.  Outside a
+        // loop that declared the flag there is nothing to do.  VHDL's `exit
+        // when c` / `next when c` carry the condition on the statement: the
+        // flag becomes flag | c.
+        const bool is_cont = stmt->UhdmType() == uhdmcontinue_stmt;
+        auto bg = input_mapping.find(is_cont ? "$__cont_taken$" : "$__brk_taken$");
+        if (bg == input_mapping.end()) break;
+        const expr* cond = is_cont ? any_cast<const continue_stmt*>(stmt)->Condition()
+                                   : any_cast<const break_stmt*>(stmt)->Condition();
+        if (!cond) {
             bg->second = RTLIL::SigSpec(RTLIL::State::S1, 1);
+            break;
+        }
+        RTLIL::SigSpec c = import_expression(cond, &input_mapping);
+        if (c.size() == 0) {
+            bg->second = RTLIL::SigSpec(RTLIL::State::S1, 1);
+            break;
+        }
+        if (c.size() > 1) c = module->ReduceBool(NEW_ID, c);
+        if (c.is_fully_const()) {
+            if (c.as_bool()) bg->second = RTLIL::SigSpec(RTLIL::State::S1, 1);
+            break;
+        }
+        RTLIL::SigSpec prev = bg->second;
+        bg->second = (prev.is_fully_const() && prev.is_fully_zero()) ? c : module->Or(NEW_ID, prev, c);
         break;
     }
 
@@ -7768,6 +7845,22 @@ RTLIL::SigSpec UhdmImporter::import_expression(const expr* uhdm_expr, const std:
                 if (ieee_native && fc->Tf_call_args() && fc->Tf_call_args()->size() == 1 &&
                     (func_name == "to_x01" || func_name == "to_x01z" || func_name == "to_ux01"))
                     return import_expression(any_cast<const expr*>((*fc->Tf_call_args())[0]), input_mapping);
+                // `To_01(s [, xmap])` (std_logic_1164 / numeric_std, VHDL-2008)
+                // maps the metavalues to xmap and keeps '0' / '1', and the
+                // closely related type conversions (`To_StdULogicVector`,
+                // `To_bitvector(s [, xmap])`, float_pkg's `to_sulv`, ...)
+                // copy the bits: on two-state values all are the identity.
+                // Inlined, their element-by-element bodies returned 0 for
+                // every input (GhdlSynth issue2372 to01, issue2062 repro,
+                // issue1460 to01_float).
+                if (ieee_native && fc->Tf_call_args() && !fc->Tf_call_args()->empty() &&
+                    fc->Tf_call_args()->size() <= 2 &&
+                    (func_name == "to_01" || func_name == "to_stdulogicvector" ||
+                     func_name == "to_stdlogicvector" || func_name == "to_bitvector" ||
+                     func_name == "to_bit" || func_name == "to_stdulogic" ||
+                     func_name == "to_sulv" || func_name == "to_slv" || func_name == "to_std_logic_vector" ||
+                     func_name == "to_std_ulogic_vector" || func_name == "to_bv"))
+                    return import_expression(any_cast<const expr*>((*fc->Tf_call_args())[0]), input_mapping);
                 if (ieee_native && fc->Tf_call_args() && !fc->Tf_call_args()->empty() &&
                     (func_name == "to_integer" || func_name == "to_unsigned" ||
                      func_name == "to_signed" || func_name == "resize")) {
@@ -7825,6 +7918,82 @@ RTLIL::SigSpec UhdmImporter::import_expression(const expr* uhdm_expr, const std:
                     if (n > v.size()) v.extend_u0(n, sgn);
                     return v;
                 }
+                // numeric_std SHIFT_LEFT / SHIFT_RIGHT / ROTATE_LEFT /
+                // ROTATE_RIGHT (ARG : UNSIGNED or SIGNED; COUNT : NATURAL),
+                // #2024.  Inlined, their bodies (XSLL / XSRA / XROL on the
+                // normalised alias XARG) failed ("Base signal 'xarg' not
+                // found").  SHIFT_RIGHT of a SIGNED is arithmetic; the other
+                // shifts fill with '0'; a rotation is by COUNT mod length.
+                if (ieee_native && fc->Tf_call_args() && fc->Tf_call_args()->size() == 2 &&
+                    (func_name == "shift_left" || func_name == "shift_right" ||
+                     func_name == "rotate_left" || func_name == "rotate_right")) {
+                    auto args = fc->Tf_call_args();
+                    const expr* a0 = any_cast<const expr*>((*args)[0]);
+                    RTLIL::SigSpec v = import_expression(a0, input_mapping);
+                    RTLIL::SigSpec k = import_expression(any_cast<const expr*>((*args)[1]), input_mapping);
+                    const int w = v.size();
+                    if (w == 0 || k.empty()) return RTLIL::SigSpec();
+                    bool sgn = false;
+                    {
+                        const any* e = a0;
+                        if (e->UhdmType() == uhdmfunc_call) {
+                            std::string cn(any_cast<const func_call*>(e)->VpiName());
+                            sgn = cn == "signed";
+                        } else {
+                            const typespec* ts = nullptr;
+                            if (a0->Typespec()) ts = a0->Typespec()->Actual_typespec();
+                            if (!ts && e->UhdmType() == uhdmref_obj)
+                                if (auto ae = dynamic_cast<const expr*>(any_cast<const ref_obj*>(e)->Actual_group()))
+                                    if (ae->Typespec()) ts = ae->Typespec()->Actual_typespec();
+                            if (ts) {
+                                auto lt = dynamic_cast<const logic_typespec*>(ts);
+                                sgn = (lt && lt->VpiSigned()) || std::string(ts->VpiName()) == "signed";
+                            }
+                        }
+                    }
+                    const bool rot = func_name.compare(0, 6, "rotate") == 0;
+                    const bool left = func_name == "shift_left" || func_name == "rotate_left";
+                    if (k.is_fully_const()) {
+                        long long c = k.as_const().as_int();
+                        if (c < 0) c = 0;
+                        RTLIL::SigSpec r;
+                        if (rot) {
+                            int m = (int)(c % w);
+                            // left by m: the low w-m bits move up, the high m wrap round
+                            if (left) { r = v.extract(w - m, m); r.append(v.extract(0, w - m)); }
+                            else { r = v.extract(m, w - m); r.append(v.extract(0, m)); }
+                            return r;
+                        }
+                        int m = (int)std::min<long long>(c, w);
+                        RTLIL::SigSpec fill(sgn && !left ? v[w - 1] : RTLIL::SigBit(RTLIL::State::S0));
+                        if (left) { r = RTLIL::SigSpec(RTLIL::State::S0, m); r.append(v.extract(0, w - m)); }
+                        else { r = v.extract(m, w - m); for (int i = 0; i < m; i++) r.append(fill); }
+                        return r;
+                    }
+                    if (!module) return RTLIL::SigSpec();
+                    RTLIL::SigSpec out = module->addWire(NEW_ID, w);
+                    if (rot) {
+                        RTLIL::SigSpec km = module->addWire(NEW_ID, k.size());
+                        module->addMod(NEW_ID, k, RTLIL::SigSpec(RTLIL::Const(w, k.size() < 32 ? 32 : k.size())), km, false);
+                        RTLIL::SigSpec dbl = v;
+                        dbl.append(v);
+                        RTLIL::SigSpec sh = module->addWire(NEW_ID, 2 * w);
+                        if (left) {
+                            module->addShl(NEW_ID, dbl, km, sh, false);
+                            module->connect(out, sh.extract(w, w));
+                        } else {
+                            module->addShr(NEW_ID, dbl, km, sh, false);
+                            module->connect(out, sh.extract(0, w));
+                        }
+                    } else if (left) {
+                        module->addShl(NEW_ID, v, k, out, false);
+                    } else if (sgn) {
+                        module->addSshr(NEW_ID, v, k, out, true);
+                    } else {
+                        module->addShr(NEW_ID, v, k, out, false);
+                    }
+                    return out;
+                }
                 if (!func_def) {
                     log_warning("Function definition not found for %s\n", func_name.c_str());
                     return RTLIL::SigSpec();
@@ -7869,6 +8038,9 @@ RTLIL::SigSpec UhdmImporter::import_expression(const expr* uhdm_expr, const std:
                         args.push_back(arg_sig);
                     }
                 }
+
+                if (int uw = vhdl_unconstrained_return_width(func_def, args); uw > 0)
+                    ret_width = uw;
 
                 // Check if all arguments are constants - if they are, we can evaluate at compile time
                 // This applies to both initial blocks and continuous assignments
@@ -15844,6 +16016,11 @@ bool UhdmImporter::attribute_prefix_range(const any* prefix, int& left, int& rig
     const any* pre = prefix;
     if (auto r = dynamic_cast<const ref_obj*>(pre))
         if (r->Actual_group()) pre = r->Actual_group();
+    if (auto it = unconstrained_formal_range_.find(pre); it != unconstrained_formal_range_.end()) {
+        left = it->second.first;
+        right = it->second.second;
+        return true;
+    }
     auto pe = dynamic_cast<const expr*>(pre);
     if (!pe || !pe->Typespec() || !pe->Typespec()->Actual_typespec()) return false;
     const typespec* ts = pe->Typespec()->Actual_typespec();
@@ -15854,6 +16031,10 @@ bool UhdmImporter::attribute_prefix_range(const any* prefix, int& left, int& rig
         unconstrained_vector = lt->VpiVector() && (!rs || rs->empty()) && !lt->Elem_typespec();
     } else if (auto bt = dynamic_cast<const bit_typespec*>(ts)) {
         rs = bt->Ranges();
+        // VHDL `bit_vector` with no range (a deferred or unconstrained
+        // constant, NvcUnit lower/const1) -- the bit-typed twin of the
+        // unconstrained std_logic_vector above.
+        unconstrained_vector = bt->VpiVector() && (!rs || rs->empty());
     } else if (auto at = dynamic_cast<const array_typespec*>(ts)) {
         rs = at->Ranges();
     }
@@ -15876,6 +16057,30 @@ bool UhdmImporter::attribute_prefix_range(const any* prefix, int& left, int& rig
         bool sf = force_const_fold;
         force_const_fold = true;
         RTLIL::SigSpec v = import_expression(pexpr);
+        // A DEFERRED constant (`constant c : bit_vector;` in a package,
+        // valued in its body) has no value of its own: it is on the
+        // package's param_assign, which the reference does not reach, and
+        // `out bit_vector(c'range)` collapsed to one bit (NvcUnit
+        // lower/const1).  Take the value from there.
+        if (!v.is_fully_const() || v.size() == 0) {
+            auto prm = dynamic_cast<const parameter*>(pre);
+            const any* rhs = prm->Expr();
+            for (const any* a = prm->VpiParent(); !rhs && a; a = a->VpiParent()) {
+                if (a->UhdmType() == uhdmparam_assign) {
+                    rhs = any_cast<const param_assign*>(a)->Rhs();
+                    break;
+                }
+                const VectorOfparam_assign* pas = nullptr;
+                if (auto sc = dynamic_cast<const UHDM::scope*>(a)) pas = sc->Param_assigns();
+                if (pas) {
+                    for (auto pa : *pas)
+                        if (pa->Lhs() && (pa->Lhs() == prm || std::string(pa->Lhs()->VpiName()) == std::string(prm->VpiName())))
+                            rhs = pa->Rhs();
+                    break;
+                }
+            }
+            if (auto re = dynamic_cast<const expr*>(rhs)) v = import_expression(re);
+        }
         force_const_fold = sf;
         if (!v.is_fully_const() || v.size() == 0) return false;
         left = 0;
@@ -16087,6 +16292,38 @@ RTLIL::SigSpec UhdmImporter::import_bit_select_inner(const bit_select* uhdm_bit,
     // XOR as a constant, so the bit-select LHS update can in turn
     // propagate the new value back into const_wire_values
     // (various/const_arg_loop.sv operation2).
+    // An UNCONSTRAINED formal takes its index range from the actual (#2023):
+    // `v(k)` is bit k - right of a descending actual but bit right - k of an
+    // ASCENDING one (`e : std_logic_vector(0 to 3)`, e(0) the MSB).  Indexing
+    // it as if descending reversed every element read of an ascending actual.
+    if (input_mapping && input_mapping->count(signal_name) && uhdm_bit->VpiIndex())
+        if (auto fr = unconstrained_formal_range_.find(uhdm_bit->Actual_group());
+            fr != unconstrained_formal_range_.end()) {
+            const int l = fr->second.first, r = fr->second.second;
+            const int n = std::abs(l - r) + 1;
+            RTLIL::SigSpec fbase = input_mapping->at(signal_name);
+            RTLIL::SigSpec fidx = import_expression(any_cast<const expr*>(uhdm_bit->VpiIndex()), input_mapping);
+            if (fbase.size() == n && fidx.size() > 0) {
+                if (fidx.is_fully_const()) {
+                    int k = fidx.as_const().as_int(true);
+                    int bit = l >= r ? k - r : r - k;
+                    if (bit >= 0 && bit < n) return mapped_inflight(fbase.extract(bit, 1));
+                    return RTLIL::SigSpec(RTLIL::State::Sx, 1);
+                }
+                if (module) {
+                    RTLIL::SigSpec idx32 = fidx;
+                    idx32.extend_u0(32, false);
+                    RTLIL::SigSpec off = module->addWire(NEW_ID, 32);
+                    if (l >= r)
+                        module->addSub(NEW_ID, idx32, RTLIL::SigSpec(RTLIL::Const(r, 32)), off, true);
+                    else
+                        module->addSub(NEW_ID, RTLIL::SigSpec(RTLIL::Const(r, 32)), idx32, off, true);
+                    RTLIL::SigSpec y = module->addWire(NEW_ID, 1);
+                    module->addShiftx(NEW_ID, mapped_inflight(fbase), off, y, true);
+                    return y;
+                }
+            }
+        }
     if (input_mapping && input_mapping->count(signal_name) && uhdm_bit->VpiIndex()) {
         FunctionCallContext* ctx = getCurrentFunctionContext();
         if (ctx && ctx->const_wire_values.count(signal_name)) {

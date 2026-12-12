@@ -1067,6 +1067,28 @@ void UhdmImporter::import_port(const port* uhdm_port, int positional_idx) {
         auto ref_typespec = uhdm_port->Typespec();
         if (ref_typespec && ref_typespec->Actual_typespec()) {
             auto typespec = ref_typespec->Actual_typespec();
+            // VHDL `bit_vector(0 to 2)` is a bit_typespec: its range must give
+            // the wire's direction too, or an ASCENDING port was indexed as
+            // descending (`a(2)` read the MSB instead of the LSB).
+            if (typespec && typespec->UhdmType() == uhdmbit_typespec) {
+                auto bt = any_cast<const UHDM::bit_typespec*>(typespec);
+                if (bt->Ranges() && bt->Ranges()->size() == 1) {
+                    auto range = (*bt->Ranges())[0];
+                    if (range->Left_expr() && range->Right_expr()) {
+                        bool saved_fcf = force_const_fold;
+                        force_const_fold = true;
+                        RTLIL::SigSpec ls = import_expression(range->Left_expr());
+                        RTLIL::SigSpec rs = import_expression(range->Right_expr());
+                        force_const_fold = saved_fcf;
+                        if (ls.is_fully_const() && rs.is_fully_const() && !ls.empty() && !rs.empty()) {
+                            left = ls.as_int();
+                            right = rs.as_int();
+                            upto = left < right;
+                            start_offset = upto ? left : right;
+                        }
+                    }
+                }
+            } else
             if (typespec && typespec->UhdmType() == uhdmlogic_typespec) {
                 auto logic_typespec = any_cast<const UHDM::logic_typespec*>(typespec);
                 if (logic_typespec->Ranges() && !logic_typespec->Ranges()->empty()) {
@@ -1840,6 +1862,28 @@ void UhdmImporter::import_net(const net* uhdm_net, const UHDM::instance* inst) {
         auto ref_typespec = uhdm_net->Typespec();
         if (ref_typespec && ref_typespec->Actual_typespec()) {
             auto typespec = ref_typespec->Actual_typespec();
+            // VHDL `bit_vector(0 to 2)` is a bit_typespec: its range must give
+            // the wire's direction too, or an ASCENDING port was indexed as
+            // descending (`a(2)` read the MSB instead of the LSB).
+            if (typespec && typespec->UhdmType() == uhdmbit_typespec) {
+                auto bt = any_cast<const UHDM::bit_typespec*>(typespec);
+                if (bt->Ranges() && bt->Ranges()->size() == 1) {
+                    auto range = (*bt->Ranges())[0];
+                    if (range->Left_expr() && range->Right_expr()) {
+                        bool saved_fcf = force_const_fold;
+                        force_const_fold = true;
+                        RTLIL::SigSpec ls = import_expression(range->Left_expr());
+                        RTLIL::SigSpec rs = import_expression(range->Right_expr());
+                        force_const_fold = saved_fcf;
+                        if (ls.is_fully_const() && rs.is_fully_const() && !ls.empty() && !rs.empty()) {
+                            left = ls.as_int();
+                            right = rs.as_int();
+                            upto = left < right;
+                            start_offset = upto ? left : right;
+                        }
+                    }
+                }
+            } else
             if (typespec && typespec->UhdmType() == uhdmlogic_typespec) {
                 auto logic_typespec = any_cast<const UHDM::logic_typespec*>(typespec);
                 if (logic_typespec->Ranges() && !logic_typespec->Ranges()->empty()) {

@@ -7,6 +7,8 @@
 
 #include "uhdm2rtlil.h"
 #include <uhdm/uhdm.h>
+#include <uhdm/break_stmt.h>
+#include <uhdm/continue_stmt.h>
 #include <limits>
 
 YOSYS_NAMESPACE_BEGIN
@@ -849,16 +851,24 @@ void UhdmImporter::interpret_statement(const any* stmt,
             break;
         }
 
-        case uhdmbreak_stmt:
+        case uhdmbreak_stmt: {
             // `break` — stop the innermost loop.  Enclosing loop/begin handlers
-            // check this flag after each statement and clear it.
-            break_flag = true;
+            // check this flag after each statement and clear it.  VHDL's
+            // `exit when c` carries its condition on the statement.
+            auto bs = any_cast<const UHDM::break_stmt*>(stmt);
+            if (!bs->Condition() || evaluate_expression(bs->Condition(), variables, arrays) != 0)
+                break_flag = true;
             break;
+        }
 
-        case uhdmcontinue_stmt:
-            // `continue` — skip to the next iteration of the innermost loop.
-            continue_flag = true;
+        case uhdmcontinue_stmt: {
+            // `continue` — skip to the next iteration of the innermost loop
+            // (VHDL `next when c`: only when c holds).
+            auto cs = any_cast<const UHDM::continue_stmt*>(stmt);
+            if (!cs->Condition() || evaluate_expression(cs->Condition(), variables, arrays) != 0)
+                continue_flag = true;
             break;
+        }
 
         case uhdmrepeat: {
             // `repeat (N) body` — execute body N times (N evaluated once).
