@@ -1412,10 +1412,11 @@ Tests: test/vhdl_counter, test/vhdl_mixed.
 source copied: `test/VHDL/run_vhdl_tests.py` finds every VHDL test of the
 Surelog submodule through its `.sl` command file (one case per line of a
 `-batch` test: GhdlGna, GhdlSynth, GhdlVests, NvcRegress, NvcUnit, ... --
-11,481 cases), runs Surelog and then `read_uhdm; proc; check`.  A case Surelog
-rejects never reaches the reader and is only counted (1,009); a case that
+13,172 cases, 1,691 of them `*Cob` variants whose top-level signals are
+ports), runs Surelog and then `read_uhdm; proc; check`.  A case Surelog
+rejects never reaches the reader and is only counted (1,076); a case that
 reaches it and fails is listed in `test/VHDL/expected.txt`, a ratchet in both
-directions like the other lists (460 at Surelog 8e8e54a2; the commonest
+directions like the other lists (543 at Surelog b6615870; the commonest
 by far, 203, is `unsupported VHDL clocked-process shape`: a clocked process
 the edge lowering does not recognise yet -- several edge tests in one
 process, `q <= d when rising_edge(clk)`, an edge `if` beside other
@@ -1433,7 +1434,7 @@ case, read_uhdm does not; clk2fflogic, `sat -set-init-zero -seq 20`).
 Of the 13 the bare-reset lowering closed, 2 were wrong netlists
 (#2006, #2007).  A case whose design is EMPTY after the read
 (packages only, a top generic with no default) is `no-top`, not `pass`
-(753): the script ends with `tee -o modules.txt ls`, which prints nothing
+(783): the script ends with `tee -o modules.txt ls`, which prints nothing
 for an empty design.  `-k @FILE` runs exactly the cases listed in FILE.  It is NOT part of
 run_all_tests.sh or the PR gate: the full run takes about 40 minutes on 8
 jobs.  `sweep-vhdl.yml` runs it every other day in four shards (`--shard

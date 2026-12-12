@@ -22,7 +22,7 @@ Verilator as the golden reference for SystemVerilog and GHDL for VHDL.
 | Language | Standard | Status |
 |---|---|---|
 | SystemVerilog | the synthesizable subset of **IEEE 1800-2023**, including the constructs new in 2023 (soft packed unions, tolerance ranges in `inside`) | mature: every processor core and IP family in [docs/supported_ip.md](docs/supported_ip.md) is swept every other day, plus the chipsalliance sv-tests suite |
-| VHDL | **IEEE 1076-2019** (VHDL-2019, and so VHDL-2008 and earlier), with the IEEE libraries (`std_logic_1164`, `numeric_std`, `fixed_pkg`, `float_pkg`, `math_real`, ...) precompiled | alpha, in active development: Surelog's VHDL test suites (GHDL, NVC, VESTs, the IEEE packages: 11,481 cases) run through the reader every other day |
+| VHDL | **IEEE 1076-2019** (VHDL-2019, and so VHDL-2008 and earlier), with the IEEE libraries (`std_logic_1164`, `numeric_std`, `fixed_pkg`, `float_pkg`, `math_real`, ...) precompiled | alpha, in active development: Surelog's VHDL test suites (GHDL, NVC, VESTs, the IEEE packages: 13,172 cases) run through the reader every other day |
 | Mixed | VHDL and SystemVerilog in one design, instantiating each other in either direction | alpha, as VHDL |
 
 The VHDL synthesizable core reads today: clocked processes (sensitivity-list
