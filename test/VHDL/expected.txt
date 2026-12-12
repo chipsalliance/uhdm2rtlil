@@ -29,8 +29,6 @@ GhdlGna/gna/bug040/tb.vhd read-fail tb.vhd:1526: unsupported VHDL clocked-proces
 GhdlGna/gna/bug040/top.vhd timeout yosys
 GhdlGna/gna/bug061/test_dict.vhdl read-fail Could not find wire 'head' for bit select
 GhdlGna/gna/bug08/paren9.vhdl read-fail Found control character or space (0x20) in string '\a(1 to 2)' which is not allowed in RTLIL identifiers
-GhdlGna/gna/bug084/mod5.vhdl read-fail Could not find wire 'sv' for bit select
-GhdlGna/gna/bug084/mod5x.vhdl read-fail Could not find wire 'sv' for bit select
 GhdlGna/gna/bug16695/lfsr_updown.vhd read-fail lfsr_updown.vhd:51: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGna/gna/bug16695/lfsr_updown_tb.vhd read-fail lfsr_updown.vhd:51: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGna/gna/bug17309/polyamplib.vhdl read-fail UHDM: import produced 15 cross-module wire reference(s) (see warnings above) — this is an importer bug.
@@ -46,9 +44,6 @@ GhdlGna/gna/issue1549/ent2.vhdl read-fail Could not find wire 'local_tuser' for 
 GhdlGna/gna/issue1549/ent3.vhdl read-fail Could not find wire 'local_tuser' for bit select
 GhdlGna/gna/issue1597/test.vhdl read-fail Could not find wire 'v' for bit select
 GhdlGna/gna/issue1751/ent.vhdl read-fail ent.vhdl:14.5-14.26: procedural continuous assignment (`force`) in an always block is not synthesizable.
-GhdlGna/gna/issue1820/cordic.vhdl read-fail Could not find wire 'xarg' for bit select
-GhdlGna/gna/issue1820/desenrollado_tb.vhdl read-fail Could not find wire 'xarg' for bit select
-GhdlGna/gna/issue1820/etapa.vhdl read-fail Could not find wire 'xarg' for bit select
 GhdlGna/gna/issue1914/delayline.vhdl read-fail delayline.vhdl:23: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGna/gna/issue1914/delayline1d.vhdl read-fail delayline1d.vhdl:18: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGna/gna/issue1914/tb_delayline-orig.vhdl read-fail delayline.vhdl:23: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
@@ -70,18 +65,11 @@ GhdlGna/gna/issue2452/tb_foo.vhdl read-fail foo.vhdl:97: unsupported VHDL clocke
 GhdlGna/gna/issue2481/test.vhdl read-fail test.vhdl:47.5-47.22: procedural continuous assignment (`force`) in an always block is not synthesizable.
 GhdlGna/gna/issue2549/foo.vhd read-fail foo.vhd:81: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGna/gna/issue2549/tb_foo.vhd read-fail foo.vhd:81: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
-GhdlGna/gna/issue2572/tb.vhdl timeout yosys: memory limit
-GhdlGna/gna/issue2572/tb2.vhdl timeout yosys: memory limit
 GhdlGna/gna/issue2590/ent.vhdl read-fail ent.vhdl:28.5-28.37: procedural continuous assignment (`force`) in an always block is not synthesizable.
 GhdlGna/gna/issue2590/test2.vhdl read-fail test2.vhdl:14.5-14.37: procedural continuous assignment (`force`) in an always block is not synthesizable.
 GhdlGna/gna/issue2598/test.vhdl read-fail test.vhdl:41: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGna/gna/issue2610/repro1.vhdl read-fail repro1.vhdl:77.5-77.26: procedural continuous assignment (`force`) in an always block is not synthesizable.
 GhdlGna/gna/issue2610/repro5.vhdl read-fail repro5.vhdl:51.7-51.24: procedural continuous assignment (`force`) in an always block is not synthesizable.
-GhdlGna/gna/issue2626/sim/sdcard_sim.vhd read-fail Could not find wire 'xs' for bit select
-GhdlGna/gna/issue2626/sim/tb_sdcard.vhd read-fail Could not find wire 'xs' for bit select
-GhdlGna/gna/issue2626/src/Example_Design/sdcard_cmd_logger.vhd read-fail Could not find wire 'xs' for bit select
-GhdlGna/gna/issue2626/src/SDCard/sdcard_cmd.vhd read-fail Could not find wire 'xs' for bit select
-GhdlGna/gna/issue2626/src/SDCard/sdcard_wrapper.vhd read-fail Could not find wire 'xs' for bit select
 GhdlGna/gna/issue2781/repro.vhdl read-fail repro.vhdl:34.5-34.50: procedural continuous assignment (`force`) in an always block is not synthesizable.
 GhdlGna/gna/issue2781/repro1.vhdl read-fail repro1.vhdl:28.5-28.50: procedural continuous assignment (`force`) in an always block is not synthesizable.
 GhdlGna/gna/issue2928/reproducer.vhdl read-fail reproducer.vhdl:12: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
@@ -92,8 +80,6 @@ GhdlGna/gna/issue30/basicblocks.vhdl read-fail basicblocks.vhdl:499: unsupported
 GhdlGna/gna/issue30/tb-alu.vhdl read-fail basicblocks.vhdl:499: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGna/gna/issue3110/issue.vhdl read-fail Could not find wire 'v' for bit select
 GhdlGna/gna/issue3110/issue2.vhdl read-fail Could not find wire 'v' for bit select
-GhdlGna/gna/issue3134/rams_init_file.vhdl read-fail Could not find wire 'sv' for bit select
-GhdlGna/gna/issue3134/rams_init_file_tb.vhdl read-fail Could not find wire 'sv' for bit select
 GhdlGna/gna/issue317/OSVVM/AlertLogPkg.vhd read-fail Could not find wire 'itemnumbervar' for bit select
 GhdlGna/gna/issue317/OSVVM/NamePkg.vhd read-fail Could not find wire 'itemnumbervar' for bit select
 GhdlGna/gna/issue317/OSVVM/OsvvmGlobalPkg.vhd read-fail Could not find wire 'itemnumbervar' for bit select
@@ -140,7 +126,6 @@ GhdlGna/gna/issue818/tc8.vhdl read-fail tc8.vhdl:13: unsupported VHDL clocked-pr
 GhdlGna/gna/issue818/tc9.vhdl read-fail tc9.vhdl:13: unsupported VHDL clocked-process shape: `falling_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGna/gna/lsp27/mwe.vhdl read-fail mwe.vhdl:68: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGna/gna/perf02-long/tb.vhd read-fail tb.vhd:147: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
-GhdlGna/gna/sr2903/boundcheck.vhdl read-fail Could not find wire 'xarg' for bit select
 GhdlGna/gna/ticket31/top_phystest_simple.vhdl read-fail top_phystest_simple.vhdl:21: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGna/gna/ticket89/project/src93/adaptations_pkg.vhd read-fail Could not find wire 'shared_stop_limit' for bit select
 GhdlGna/gna/ticket89/project/src93/bfm_common_pkg.vhd read-fail Could not find wire 'shared_stop_limit' for bit select
@@ -161,17 +146,13 @@ GhdlGnaCob/gna/bug019/PoC/src/io/uart/uart_tx.cob.vhdl#1 read-fail uart_bclk.vhd
 GhdlGnaCob/gna/bug019/PoC/tb/common/config_tb.cob.vhdl read-fail uart_bclk.vhdl:94: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGnaCob/gna/bug040/top.cob.vhd timeout yosys
 GhdlGnaCob/gna/bug16695/lfsr_updown.cob.vhd read-fail lfsr_updown.cob.vhd:55: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
-GhdlGnaCob/gna/bug24064/er_pack.use.vhd read-fail Could not find wire 'xarg' for bit select
 GhdlGnaCob/gna/bug24064/pp_fir_filter.cob.vhd timeout yosys
-GhdlGnaCob/gna/issue1820/etapa.cob.vhdl read-fail Could not find wire 'xarg' for bit select
 GhdlGnaCob/gna/issue1914/delayline1d.cob.vhdl read-fail delayline1d.cob.vhdl:22: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGnaCob/gna/issue2/repro.cob.vhdl read-fail sortnet_BitonicSort.vhdl:336: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGnaCob/gna/issue2/sortnet_BitonicSort.cob.vhdl read-fail sortnet_BitonicSort.vhdl:336: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGnaCob/gna/issue2452/foo.cob.vhdl read-fail foo.cob.vhdl:109: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGnaCob/gna/issue2590/test2.cob.vhdl read-fail test2.cob.vhdl:19.5-19.37: procedural continuous assignment (`force`) in an always block is not synthesizable.
 GhdlGnaCob/gna/issue2598/test.cob.vhdl read-fail test.cob.vhdl:64: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
-GhdlGnaCob/gna/issue2626/sim/sdcard_sim.cob.vhd read-fail Could not find wire 'xs' for bit select
-GhdlGnaCob/gna/issue2626/src/SDCard/sdcard_cmd.cob.vhd read-fail Could not find wire 'xs' for bit select
 GhdlGnaCob/gna/issue2928/reproducer.cob.vhdl read-fail reproducer.cob.vhdl:16: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGnaCob/gna/issue30/alu.cob.vhdl read-fail basicblocks.vhdl:499: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGnaCob/gna/issue30/basicblocks.cob.vhdl read-fail basicblocks.cob.vhdl:502: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
@@ -182,7 +163,6 @@ GhdlGnaCob/gna/issue332/irqc_pif.cob.vhd read-fail Found control character or sp
 GhdlGnaCob/gna/issue44/costasloop.cob.vhdl read-fail loopfilter.vhdl:43: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGnaCob/gna/issue44/loopfilter.cob.vhdl read-fail loopfilter.cob.vhdl:48: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGnaCob/gna/issue563/counter.cob.vhdl read-fail counter.cob.vhdl:22: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
-GhdlGnaCob/gna/issue578/generics.use.vhdl read-fail Could not find wire 's' for bit select
 GhdlGnaCob/gna/issue818/tc10.cob.vhdl read-fail tc10.cob.vhdl:19: unsupported VHDL clocked-process shape: `falling_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGnaCob/gna/issue818/tc7.cob.vhdl read-fail tc7.cob.vhdl:19: unsupported VHDL clocked-process shape: `falling_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlGnaCob/gna/issue818/tc8.cob.vhdl read-fail tc8.cob.vhdl:19: unsupported VHDL clocked-process shape: `falling_edge` is not the edge test of a recognised clocked process (#2027)
@@ -223,10 +203,8 @@ GhdlSynth/synth/issue1069/tb_tdp_ram2.vhdl read-fail tdp_ram2.vhdl:77: unsupport
 GhdlSynth/synth/issue1069/tdp_ram2.vhdl read-fail tdp_ram2.vhdl:77: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue1074/blinky.vhdl read-fail blinky.vhdl:21: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue1079/test.vhdl timeout yosys
-GhdlSynth/synth/issue1114/ent.vhdl read-fail Found control character or space (0x20) in string '\invert(i)(3 downto 0)' which is not allowed in RTLIL identifiers
 GhdlSynth/synth/issue1116/ent1.vhdl read-fail Found control character or space (0x20) in string '\switch_endianness(i)(7 downto 0)' which is not allowed in RTLIL identifiers
 GhdlSynth/synth/issue1176/issue.vhdl read-fail issue.vhdl:16: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
-GhdlSynth/synth/issue1190/hdl/ram.vhdl read-fail Could not find wire 'sv' for bit select
 GhdlSynth/synth/issue1211/delay_ul.vhdl read-fail delay_ul.vhdl:26: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue1211/repro1.vhdl read-fail repro1.vhdl:20: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue1211/tb_delay_ul.vhdl read-fail delay_ul.vhdl:26: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
@@ -236,9 +214,7 @@ GhdlSynth/synth/issue1225/top.vhdl read-fail top.vhdl:25: unsupported VHDL clock
 GhdlSynth/synth/issue1235/ent.vhd read-fail ent.vhd:15: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue1243/DSPn.vhdl read-fail DSPn.vhdl:651: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue1273/assert6.vhdl read-fail assert6.vhdl:18: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
-GhdlSynth/synth/issue1460/to01_float.vhdl read-fail Could not find wire 'xs' for bit select
 GhdlSynth/synth/issue1504/test1.vhd read-fail test1.vhd:14: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
-GhdlSynth/synth/issue1536/ent2.vhdl read-fail Could not find wire 'bv' for bit select
 GhdlSynth/synth/issue1563/bug.vhdl read-fail bug.vhdl:15: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue1563/bug2.vhdl read-fail bug2.vhdl:15: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue1563/bug4.vhdl read-fail bug4.vhdl:16: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
@@ -255,7 +231,6 @@ GhdlSynth/synth/issue2037/crc_entity_draft.vhd read-fail crc_entity_draft.vhd:34
 GhdlSynth/synth/issue2053/generic_fifo_fwft.vhdl read-fail generic_fifo_fwft.vhdl:37: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue2053/generic_fifo_fwft_inst.vhdl read-fail generic_fifo_fwft.vhdl:37: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue2054/flip_flop.vhdl read-fail flip_flop.vhdl:15: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
-GhdlSynth/synth/issue2062/repro.vhdl read-fail Could not find wire 'sv' for bit select
 GhdlSynth/synth/issue2079/ent.vhdl timeout yosys
 GhdlSynth/synth/issue2177/vlm5030_gl.vhd read-fail clock_functions_pack.vhd:65: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue2177/vlm5030_subcircuits.vhd read-fail clock_functions_pack.vhd:65: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
@@ -287,7 +262,6 @@ GhdlSynth/synth/issue2273/mc8051_core_struc.vhd read-fail control_mem_rtl.vhd:95
 GhdlSynth/synth/issue2273/mc8051_core_struc_cfg.vhd read-fail control_mem_rtl.vhd:951: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue2273/mc8051_p.vhd read-fail control_mem_rtl.vhd:951: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue2339/top_ecp5pll.vhd read-fail top_ecp5pll.vhd:44: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
-GhdlSynth/synth/issue2372/to01.vhdl read-fail Could not find wire 'xs' for bit select
 GhdlSynth/synth/issue2436/cm_target.vhdl timeout yosys
 GhdlSynth/synth/issue2438/repro1.vhdl read-fail repro1.vhdl:16: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue2438/repro2.vhdl read-fail repro2.vhdl:16: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
@@ -307,13 +281,10 @@ GhdlSynth/synth/issue2713/reprod4.vhdl read-fail reprod4.vhdl:66: unsupported VH
 GhdlSynth/synth/issue2746/repro1.vhdl read-fail repro1.vhdl:17: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue2746/repro1a.vhdl read-fail repro1a.vhdl:17: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue2746/repro1b.vhdl read-fail repro1b.vhdl:16: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
-GhdlSynth/synth/issue2750/top.vhdl read-fail Could not find wire 'xarg' for bit select
 GhdlSynth/synth/issue2930/top.vhdl timeout yosys
 GhdlSynth/synth/issue3096/repro-latch.vhdl read-fail repro-latch.vhdl:46: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue3096/repro.vhdl read-fail repro.vhdl:55: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
-GhdlSynth/synth/issue3129/unstatic_loop.vhdl read-fail Could not find wire 'xs' for bit select
 GhdlSynth/synth/issue3166/board.vhdl read-fail board.vhdl:18: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
-GhdlSynth/synth/issue3184/lru_reproducer.vhd timeout yosys
 GhdlSynth/synth/issue3281/inout.vhdl read-fail inout.vhdl:11: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue3281/inout2.vhdl read-fail inout2.vhdl:11: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/issue3281/inout3.vhdl read-fail inout3.vhdl:11: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
@@ -337,7 +308,6 @@ GhdlSynth/synth/mem02/tb_dpram8.vhdl read-fail dpram8.vhdl:25: unsupported VHDL 
 GhdlSynth/synth/mem03/ram02.vhdl read-fail ram02.vhdl:25: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/mem03/tb_ram02.vhdl read-fail ram02.vhdl:25: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/mem05/tb_rom02.vhdl read-fail Could not find wire 'ref' for bit select
-GhdlSynth/synth/oper03/tox01.vhdl read-fail Could not find wire 'xs' for bit select
 GhdlSynth/synth/subprg01/subprg02.vhdl read-fail subprg02.vhdl:23: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/subprg01/tb_subprg02.vhdl read-fail subprg02.vhdl:23: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynth/synth/synth109/tb_ram2.vhdl read-fail UHDM: import produced 1 cross-module wire reference(s) (see warnings above) — this is an importer bug.
@@ -374,7 +344,6 @@ GhdlSynthCob/synth/issue2713/reprod1.cob.vhdl read-fail reprod1.cob.vhdl:142: un
 GhdlSynthCob/synth/issue2713/reprod2.cob.vhdl read-fail reprod2.cob.vhdl:118: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynthCob/synth/issue2713/reprod3.cob.vhdl read-fail reprod3.cob.vhdl:71: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynthCob/synth/issue2713/reprod4.cob.vhdl read-fail reprod4.cob.vhdl:70: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
-GhdlSynthCob/synth/issue2750/top.cob.vhdl read-fail Could not find wire 'xarg' for bit select
 GhdlSynthCob/synth/issue3096/repro-latch.cob.vhdl read-fail repro-latch.cob.vhdl:53: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynthCob/synth/issue3096/repro.cob.vhdl read-fail repro.cob.vhdl:66: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynthCob/synth/issue3166/board.cob.vhdl read-fail board.cob.vhdl:22: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
@@ -386,23 +355,12 @@ GhdlSynthCob/synth/mem03/ram02.cob.vhdl read-fail ram02.cob.vhdl:29: unsupported
 GhdlSynthCob/synth/synth110/top.cob.vhdl read-fail top.cob.vhdl:23: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynthCob/synth/synth179/repro1.cob.vhdl read-fail repro1.cob.vhdl:20: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynthCob/synth/synth179/repro2.cob.vhdl read-fail repro2.cob.vhdl:26: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
-GhdlVests/vhdl-93/ashenden/compliant/ap_a_ap_a_02.vhd read-fail Could not find wire 'sv' for bit select
-GhdlVests/vhdl-93/ashenden/compliant/ap_a_ap_a_07.vhd read-fail Could not find wire 'sv' for bit select
 GhdlVests/vhdl-93/ashenden/compliant/ap_a_fg_a_01.vhd read-fail ap_a_fg_a_01.vhd:92: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlVests/vhdl-93/ashenden/compliant/ap_a_fg_a_02.vhd read-fail ap_a_fg_a_02.vhd:65: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlVests/vhdl-93/ashenden/compliant/ap_a_fg_a_09.vhd read-fail ap_a_fg_a_09.vhd:46: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlVests/vhdl-93/ashenden/compliant/ch_04_fg_04_03.vhd read-fail Could not find wire 'sample_command' for bit select
 GhdlVests/vhdl-93/ashenden/compliant/ch_04_fg_04_06.vhd timeout yosys: memory limit
 GhdlVests/vhdl-93/ashenden/compliant/ch_04_tb_04_04.vhd timeout yosys: memory limit
-GhdlVests/vhdl-93/ashenden/compliant/ch_06_mac-b.vhd read-fail Could not find wire 'sv' for bit select
-GhdlVests/vhdl-93/ashenden/compliant/ch_06_mact-bb.vhd read-fail Could not find wire 'sv' for bit select
-GhdlVests/vhdl-93/ashenden/compliant/ch_06_mact-br.vhd read-fail Could not find wire 'sv' for bit select
-GhdlVests/vhdl-93/ashenden/compliant/ch_06_mact-bv.vhd read-fail Could not find wire 'sv' for bit select
-GhdlVests/vhdl-93/ashenden/compliant/ch_06_mact.vhd read-fail Could not find wire 'sv' for bit select
-GhdlVests/vhdl-93/ashenden/compliant/ch_06_tofp-b.vhd read-fail Could not find wire 'sv' for bit select
-GhdlVests/vhdl-93/ashenden/compliant/ch_06_tofp.vhd read-fail Could not find wire 'sv' for bit select
-GhdlVests/vhdl-93/ashenden/compliant/ch_06_tofpt-b.vhd read-fail Could not find wire 'sv' for bit select
-GhdlVests/vhdl-93/ashenden/compliant/ch_06_tofpt.vhd read-fail Could not find wire 'sv' for bit select
 GhdlVests/vhdl-93/ashenden/compliant/ch_07_fg_07_11.vhd read-fail Could not find wire 'by' for bit select
 GhdlVests/vhdl-93/ashenden/compliant/ch_08_fg_08_02.vhd read-crash SIGSEGV
 GhdlVests/vhdl-93/ashenden/compliant/ch_08_fg_08_04.vhd read-fail ch_08_fg_08_04.vhd:44: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
@@ -410,14 +368,6 @@ GhdlVests/vhdl-93/ashenden/compliant/ch_10_chkdiv.vhd read-fail Could not find w
 GhdlVests/vhdl-93/ashenden/compliant/ch_10_chkmult.vhd read-fail Could not find wire 'op2' for bit select
 GhdlVests/vhdl-93/ashenden/compliant/ch_13_fg_13_21.vhd read-fail ch_13_fg_13_21.vhd:50: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlVests/vhdl-93/ashenden/compliant/ch_13_fg_13_22.vhd read-fail ch_13_fg_13_21.vhd:50: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
-GhdlVests/vhdl-93/ashenden/compliant/ch_15_alu-b.vhd read-fail Could not find wire 'sv' for bit select
-GhdlVests/vhdl-93/ashenden/compliant/ch_15_alu.vhd read-fail Could not find wire 'sv' for bit select
-GhdlVests/vhdl-93/ashenden/compliant/ch_15_dlx-b.vhd read-fail Could not find wire 'sv' for bit select
-GhdlVests/vhdl-93/ashenden/compliant/ch_15_dlx-r.vhd read-fail Could not find wire 'sv' for bit select
-GhdlVests/vhdl-93/ashenden/compliant/ch_15_dlx.vhd read-fail Could not find wire 'sv' for bit select
-GhdlVests/vhdl-93/ashenden/compliant/ch_15_dlxr.vhd read-fail Could not find wire 'sv' for bit select
-GhdlVests/vhdl-93/ashenden/compliant/ch_15_rf-b.vhd read-fail Could not find wire 'sv' for bit select
-GhdlVests/vhdl-93/ashenden/compliant/ch_15_rf.vhd read-fail Could not find wire 'sv' for bit select
 GhdlVests/vhdl-93/ashenden/compliant/ch_19_tb-frk.vhd timeout yosys
 GhdlVests/vhdl-93/ashenden/compliant/ch_19_tb-jn.vhd timeout yosys
 GhdlVests/vhdl-93/ashenden/compliant/ch_19_tb-jnsth.vhd timeout yosys
@@ -425,10 +375,9 @@ GhdlVests/vhdl-93/ashenden/compliant/ch_19_tb-qs.vhd timeout yosys
 GhdlVests/vhdl-93/ashenden/compliant/ch_19_tb-snk.vhd timeout yosys
 GhdlVests/vhdl-93/ashenden/compliant/ch_19_tb-src.vhd timeout yosys
 GhdlVests/vhdl-93/ashenden/compliant/ch_19_tb.vhd timeout yosys
-GhdlVests/vhdl-93/ashenden/compliant/ch_21_fg_21_02.vhd read-fail Could not find wire 'sv' for bit select
 GhdlVests/vhdl-93/billowitch/compliant/tc118.vhd timeout yosys
 GhdlVests/vhdl-93/billowitch/compliant/tc1507.vhd timeout yosys: memory limit
-GhdlVests/vhdl-93/billowitch/compliant/tc1599.vhd timeout yosys
+GhdlVests/vhdl-93/billowitch/compliant/tc1599.vhd timeout yosys: memory limit
 GhdlVests/vhdl-93/billowitch/compliant/tc1974.vhd read-fail Could not find wire 'na' for bit select
 GhdlVests/vhdl-93/billowitch/compliant/tc2988.vhd timeout yosys
 GhdlVests/vhdl-93/billowitch/compliant/tc667.vhd timeout yosys
@@ -467,29 +416,22 @@ GhdlVests/vhdl-93/billowitch/non_compliant/analyzer_failure/tc1146.vhd read-fail
 GhdlVests/vhdl-93/billowitch/non_compliant/analyzer_failure/tc2192.vhd timeout yosys
 GhdlVests/vhdl-93/billowitch/non_compliant/analyzer_failure/tc2193.vhd timeout yosys
 GhdlVests/vhdl-93/billowitch/non_compliant/analyzer_failure/tc2279.vhd timeout yosys
-GhdlVests/vhdl-93/billowitch/non_compliant/analyzer_failure/tc2280.vhd timeout yosys
 GhdlVests/vhdl-93/billowitch/non_compliant/analyzer_failure/tc2540.vhd timeout yosys
 GhdlVests/vhdl-93/billowitch/non_compliant/analyzer_failure/tc2541.vhd timeout yosys
 GhdlVests/vhdl-93/billowitch/non_compliant/analyzer_failure/tc2542.vhd timeout yosys
 GhdlVests/vhdl-93/billowitch/non_compliant/simulator_failure/tc1227.vhd timeout yosys
-GhdlVestsCob/vhdl-93/ashenden/compliant/bv_arithmetic_body.use.vhd read-fail Could not find wire 'tmp1' for bit select
-IeeeVhdlPackages/testbench/complex_tests.vhdl timeout yosys
+IeeeVhdlPackages/testbench/complex_tests.vhdl read-fail Could not find wire 'arg1' for bit select
 IeeeVhdlPackages/testbench/real_tests.vhdl read-fail Could not find wire 'arg1' for bit select
-IeeeVhdlPackages/testbench/test_fixed2.vhdl read-fail Could not find wire 'xs' for bit select
+IeeeVhdlPackages/testbench/test_fixed2.vhdl timeout yosys
 IeeeVhdlPackages/testbench/test_fp32.vhdl read-fail Could not find wire 'mvl9_to_char' for bit select
-IeeeVhdlPackages/testbench/test_fphdl64.vhdl read-fail Could not find wire 'xs' for bit select
-IeeeVhdlPackages/testbench/test_fphdlbase.vhdl read-fail Could not find wire 'xs' for bit select
-IeeeVhdlPackages/testbench/test_logical.vhdl read-fail Could not find wire 'sv' for bit select
 IeeeVhdlPackages/testbench/test_nbuns.vhdl timeout yosys
 IeeeVhdlPackages/testbench/test_nuns.vhdl timeout yosys
 IeeeVhdlPackages/testbench/test_nuns_su.vhdl timeout yosys
-IeeeVhdlPackages/testbench/test_shift.vhdl read-fail Could not find wire 'sv' for bit select
 Neorv32 read-fail Found control character or space (0x20) in string '\csr.mcounteren(2 downto 0)' which is not allowed in RTLIL identifiers
 NvcRegress/regress/access10.vhd timeout yosys
 NvcRegress/regress/access9.vhd timeout yosys
 NvcRegress/regress/assign8.vhd read-fail Could not find wire 'x' for bit select
 NvcRegress/regress/conv20.vhd read-fail Could not find wire 'pi' for bit select
-NvcRegress/regress/conv21.vhd read-fail Could not find wire 'xx' for bit select
 NvcRegress/regress/driver20.vhd read-fail driver20.vhd:32: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 NvcRegress/regress/elab35.vhd read-fail Could not find wire 'ram_init' for bit select
 NvcRegress/regress/ename1.vhd read-fail ename1.vhd:29.9-29.47: procedural continuous assignment (`force`) in an always block is not synthesizable.
@@ -501,13 +443,12 @@ NvcRegress/regress/force1.vhd read-fail force1.vhd:16.9-16.23: procedural contin
 NvcRegress/regress/force2.vhd read-fail force2.vhd:15.9-15.26: procedural continuous assignment (`force`) in an always block is not synthesizable.
 NvcRegress/regress/force3.vhd read-fail force3.vhd:17.9-17.26: procedural continuous assignment (`force`) in an always block is not synthesizable.
 NvcRegress/regress/force4.vhd read-fail force4.vhd:17.9-17.22: procedural continuous assignment (`force`) in an always block is not synthesizable.
-NvcRegress/regress/ieee11.vhd read-fail Could not find wire 'xs' for bit select
 NvcRegress/regress/ieee12.vhd timeout yosys
 NvcRegress/regress/ieee16.vhd read-fail Could not find wire 'arg1' for bit select
 NvcRegress/regress/issue1185.vhd read-fail issue1185.vhd:77.24-77.25: procedural continuous assignment (`force`) in an always block is not synthesizable.
 NvcRegress/regress/issue1285.vhd read-fail issue1285.vhd:45: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 NvcRegress/regress/issue1313.vhd read-fail issue1313.vhd:20.9-20.41: procedural continuous assignment (`force`) in an always block is not synthesizable.
-NvcRegress/regress/issue206.vhd read-crash SIGSEGV
+NvcRegress/regress/issue206.vhd timeout yosys: memory limit
 NvcRegress/regress/issue338.vhd timeout yosys
 NvcRegress/regress/issue414.vhd timeout yosys: memory limit
 NvcRegress/regress/issue481.vhd read-fail issue481.vhd:10.5-10.24: procedural continuous assignment (`force`) in an always block is not synthesizable.
@@ -527,7 +468,6 @@ NvcRegress/regress/vests16.vhd read-fail Could not find wire 'sin2' for bit sele
 NvcRegress/regress/vests17.vhd read-fail Could not find wire 'sin2' for bit select
 NvcRegress/regress/vests20.vhd read-fail Could not find wire 'sin2' for bit select
 NvcRegress/regress/vests21.vhd read-fail Could not find wire 'sin2' for bit select
-NvcRegressCob/regress/ieee11.cob.vhd read-fail Could not find wire 'xs' for bit select
 NvcRegressCob/regress/ieee12.cob.vhd timeout yosys
 NvcRegressCob/regress/issue338.cob.vhd timeout yosys
 NvcUnit/elab/signal34.vhd read-fail signal34.vhd:45: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
@@ -541,7 +481,7 @@ NvcUnit/perf/bigram.vhd timeout yosys
 NvcUnit/perf/dyn_agg.vhd timeout yosys: memory limit
 NvcUnit/perf/grind.vhd read-fail grind.vhd:120: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 NvcUnit/perf/toggle_cov.vhd timeout yosys
-NvcUnit/simp/allsens.vhd read-fail Found logic loop through $mux cell `\allsens.$procmux$114' (allsens.vhd:58.18-58.21|allsens.vhd:57.9-62.18).
+NvcUnit/simp/allsens.vhd read-fail Found logic loop through $mux cell `\allsens.$procmux$116' (allsens.vhd:58.18-58.21|allsens.vhd:57.9-62.18).
 NvcUnitCob/lower/issue324.cob.vhd read-fail Could not find wire 'i_words' for bit select
 NvcUnitCob/perf/dyn_agg.cob.vhd timeout yosys: memory limit
-NvcUnitCob/simp/allsens.cob.vhd read-fail Found logic loop through $mux cell `\allsens.$procmux$114' (allsens.cob.vhd:64.18-64.21|allsens.cob.vhd:63.9-68.18).
+NvcUnitCob/simp/allsens.cob.vhd read-fail Found logic loop through $mux cell `\allsens.$procmux$116' (allsens.cob.vhd:64.18-64.21|allsens.cob.vhd:63.9-68.18).

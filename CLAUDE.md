@@ -1375,6 +1375,19 @@ process an `always`.  Two VHDL shapes need the reader's help:
   for a string; Surelog #4500 puts the result's actual bounds on the head
   when it knows them (test/vhdl_value_selection).
 
+* **An alias of a formal** (`alias av : std_logic_vector(v'length - 1
+  downto 0) is v;`) is a function-local `parameter` whose param_assign RHS
+  names the io_decl: the inliner maps it to the formal's bits under the
+  alias's own range (GhdlSynth loop01).  `FuncParamBind` must skip such a
+  value -- read outside a call it fabricated a 1-bit module wire `v`.
+  VHDL's `next when c` / `exit when c` carry `c` on the `continue_stmt` /
+  `break_stmt` (`Condition()`); every handler honours it (it was ignored,
+  and `next when` skipped every iteration's tail: loop05).
+* **IEEE conversions are pass-throughs**: `To_01`, `To_StdULogicVector`,
+  `To_bitvector`, float/fixed_pkg `to_sulv` / `to_slv`, ... copy the bits
+  of a two-state value; their inlined element-wise bodies returned 0.
+  test/vhdl_alias_next_when.
+
 **The oracle is GHDL.**  read_verilog, read_slang and Verilator cannot read
 VHDL, so a VHDL test names its reference in project.f:
 `# ghdl: <module> <ghdl --synth args>` lines make `test/ghdl_ref.sh` (run by
@@ -1416,8 +1429,8 @@ Surelog submodule through its `.sl` command file (one case per line of a
 ports), runs Surelog and then `read_uhdm; proc; check`.  A case Surelog
 rejects never reaches the reader and is only counted (1,076); a case that
 reaches it and fails is listed in `test/VHDL/expected.txt`, a ratchet in both
-directions like the other lists (543 at Surelog b6615870; the commonest
-by far, 203, is `unsupported VHDL clocked-process shape`: a clocked process
+directions like the other lists (483 at Surelog b6615870; the commonest
+by far, 261, is `unsupported VHDL clocked-process shape`: a clocked process
 the edge lowering does not recognise yet -- several edge tests in one
 process, `q <= d when rising_edge(clk)`, an edge `if` beside other
 statements, #2027.  The reader refuses to inline IEEE `rising_edge` /
@@ -1434,7 +1447,7 @@ case, read_uhdm does not; clk2fflogic, `sat -set-init-zero -seq 20`).
 Of the 13 the bare-reset lowering closed, 2 were wrong netlists
 (#2006, #2007).  A case whose design is EMPTY after the read
 (packages only, a top generic with no default) is `no-top`, not `pass`
-(783): the script ends with `tee -o modules.txt ls`, which prints nothing
+(782): the script ends with `tee -o modules.txt ls`, which prints nothing
 for an empty design.  `-k @FILE` runs exactly the cases listed in FILE.  It is NOT part of
 run_all_tests.sh or the PR gate: the full run takes about 40 minutes on 8
 jobs.  `sweep-vhdl.yml` runs it every other day in four shards (`--shard

@@ -15,6 +15,8 @@
 #include <uhdm/ref_obj.h>
 #include <uhdm/bit_select.h>
 #include <uhdm/param_assign.h>
+#include <uhdm/continue_stmt.h>
+#include <uhdm/break_stmt.h>
 #include <uhdm/module_inst.h>
 #include <uhdm/var_select.h>
 #include <uhdm/array_var.h>
@@ -1194,12 +1196,22 @@ RTLIL::Const UhdmImporter::evaluate_function_stmt(const UHDM::any* stmt,
         }
 
         case vpiBreak:
-            func_loop_break_ = true;
+        case vpiContinue: {
+            // VHDL `exit when c` / `next when c`: the condition is on the
+            // statement, and the jump happens only when it holds.
+            const expr* cond = stmt->VpiType() == vpiBreak
+                                   ? any_cast<const break_stmt*>(stmt)->Condition()
+                                   : any_cast<const continue_stmt*>(stmt)->Condition();
+            if (cond) {
+                RTLIL::Const c = cond->VpiType() == vpiOperation
+                                     ? evaluate_operation_const(any_cast<const operation*>(cond), local_vars)
+                                     : evaluate_single_operand(cond, local_vars);
+                if (!c.as_bool()) return RTLIL::Const();
+            }
+            if (stmt->VpiType() == vpiBreak) func_loop_break_ = true;
+            else func_loop_continue_ = true;
             return RTLIL::Const();
-
-        case vpiContinue:
-            func_loop_continue_ = true;
-            return RTLIL::Const();
+        }
 
         case vpiReturn: {
             // `return <expr>` — set the function's result variable (named after
@@ -2255,6 +2267,14 @@ RTLIL::Process* UhdmImporter::generate_function_process(const function* func_def
     // rather than clones per instance, and a shared typespec has no parent
     // chain back to this function -- so the binding has to come from here.
     FuncParamBind fpb_bind_(this, func_def);
+    // Unconstrained-formal ranges are per call; a nested call must not leak
+    // its own into this one's body, nor this one's out of it.
+    struct FormalRangeScope {
+        std::map<const UHDM::any*, std::pair<int, int>>& ref;
+        std::map<const UHDM::any*, std::pair<int, int>> saved;
+        explicit FormalRangeScope(std::map<const UHDM::any*, std::pair<int, int>>& r) : ref(r), saved(r) {}
+        ~FormalRangeScope() { ref = saved; }
+    } formal_range_scope_(unconstrained_formal_range_);
     // Create a unique process for this function call
     // Using incr_autoidx() for all temp wire numbering instead of local counter
     
@@ -2391,7 +2411,27 @@ RTLIL::Process* UhdmImporter::generate_function_process(const function* func_def
                         } else {
                             // For non-integer types, compute width from the formal parameter's typespec
                             int formal_width = get_width_from_typespec(actual_ts, current_instance);
-                            if (formal_width > 0) {
+                            // A VHDL UNCONSTRAINED vector formal (`v :
+                            // std_logic_vector`, a vector type with no range)
+                            // takes its width AND index range from the actual
+                            // (#2023).  Measured from its rangeless type it was
+                            // one bit, and `for i in v'range` could not unroll.
+                            const auto* ult = dynamic_cast<const logic_typespec*>(actual_ts);
+                            bool unconstrained = ult && ult->VpiVector() &&
+                                                 (!ult->Ranges() || ult->Ranges()->empty()) &&
+                                                 !ult->Elem_typespec() && is_vhdl_source(func_def);
+                            if (unconstrained && args[arg_idx].size() > 0) {
+                                width = args[arg_idx].size();
+                                int l = width - 1, r = 0;
+                                const any* act = (fc && fc->Tf_call_args() && arg_idx < (int)fc->Tf_call_args()->size())
+                                                     ? (*fc->Tf_call_args())[arg_idx] : nullptr;
+                                int al, ar;
+                                if (act && attribute_prefix_range(act, al, ar) && std::abs(al - ar) + 1 == width) {
+                                    l = al;
+                                    r = ar;
+                                }
+                                unconstrained_formal_range_[io_decl] = {l, r};
+                            } else if (formal_width > 0) {
                                 width = formal_width;
                             } else {
                                 width = args[arg_idx].size();
@@ -2542,7 +2582,56 @@ RTLIL::Process* UhdmImporter::generate_function_process(const function* func_def
             }
         }
     }
-    
+
+    // A VHDL ALIAS of a formal (`alias av : std_logic_vector(v'length - 1
+    // downto 0) is v;`) arrives as a function-local parameter whose
+    // param_assign RHS names the io_decl.  It is the formal's bits under the
+    // alias's own index range (GhdlSynth loop01: `av(i)` over
+    // `av'reverse_range`).  Without it the name resolved to nothing and the
+    // read failed -- or, before the formal took its actual's width, silently
+    // read garbage.
+    if (is_vhdl_source(func_def) && func_def->Param_assigns()) {
+        for (auto pa : *func_def->Param_assigns()) {
+            auto alias = dynamic_cast<const parameter*>(pa->Lhs());
+            auto rhs = dynamic_cast<const ref_obj*>(pa->Rhs());
+            if (!alias || !rhs || !rhs->Actual_group()) continue;
+            auto formal = dynamic_cast<const io_decl*>(rhs->Actual_group());
+            if (!formal) continue;
+            std::string fname(formal->VpiName()), aname(alias->VpiName());
+            auto fit = input_mapping.find(fname);
+            if (aname.empty() || fit == input_mapping.end()) continue;
+            const RTLIL::SigSpec fsig = fit->second;
+            const int n = fsig.size();
+            int l = n - 1, r = 0;
+            if (auto fr = unconstrained_formal_range_.find(formal); fr != unconstrained_formal_range_.end()) {
+                l = fr->second.first;
+                r = fr->second.second;
+            }
+            // The alias's own subtype range, when it declares one that folds.
+            const VectorOfrange* rs = nullptr;
+            if (alias->Typespec() && alias->Typespec()->Actual_typespec()) {
+                const typespec* ts = alias->Typespec()->Actual_typespec();
+                if (auto lt = dynamic_cast<const logic_typespec*>(ts)) rs = lt->Ranges();
+                else if (auto bt = dynamic_cast<const bit_typespec*>(ts)) rs = bt->Ranges();
+            }
+            if (rs && rs->size() == 1) {
+                const range* r0 = (*rs)[0];
+                RTLIL::SigSpec ls = r0->Left_expr() ? import_expression(r0->Left_expr(), &input_mapping) : RTLIL::SigSpec();
+                RTLIL::SigSpec rr = r0->Right_expr() ? import_expression(r0->Right_expr(), &input_mapping) : RTLIL::SigSpec();
+                if (ls.size() > 0 && rr.size() > 0 && ls.is_fully_const() && rr.is_fully_const()) {
+                    int al = ls.as_const().as_int(true), ar = rr.as_const().as_int(true);
+                    if (std::abs(al - ar) + 1 != n) continue;   // not a plain renaming
+                    l = al;
+                    r = ar;
+                }
+            }
+            input_mapping[aname] = fsig;
+            unconstrained_formal_range_[alias] = {l, r};
+            if (mode_debug)
+                uhdm_trace("UHDM: VHDL alias %s of formal %s, range (%d, %d)\n", aname.c_str(), fname.c_str(), l, r);
+        }
+    }
+
     // Create temporary result wires with proper naming using autoidx
     std::string temp_result2_name = stringf("$0\\%s.$result$%d", 
         func_call_id.c_str(), incr_autoidx());
@@ -2703,6 +2792,30 @@ RTLIL::Process* UhdmImporter::generate_function_process(const function* func_def
         input_mapping[vn] = inf != static_state_inflight_.end() ? inf->second : RTLIL::SigSpec(reg);
         static_regs.push_back({reg, vn});
     }
+    // An AUTOMATIC local with an initializer (`variable p : std_logic :=
+    // '0'`, every VHDL function variable) starts each call at that value.
+    // Without it the first read of the local found no value ("Reference to
+    // unknown signal: p", #2023) and the result was undriven.
+    if (func_def->Variables())
+        for (auto v : *func_def->Variables()) {
+            std::string vn(v->VpiName());
+            if (vn.empty() || input_mapping.count(vn) || !v->Expr()) continue;
+            if (std::any_of(static_regs.begin(), static_regs.end(),
+                            [&](const auto& sr) { return sr.second == vn; }))
+                continue;
+            RTLIL::SigSpec iv = import_expression(any_cast<const expr*>(v->Expr()), &input_mapping);
+            if (iv.empty()) continue;
+            int w = local_var_widths.count(vn) ? local_var_widths[vn] : iv.size();
+            if (w > 0 && iv.size() != w) iv.extend_u0(w);
+            // A temp wire, as every assignment to a local gets: the loop
+            // accumulator logic treats the mapping as the local's target.
+            RTLIL::Wire* tw = module->addWire(
+                RTLIL::escape_id(stringf("$0\\%s.%s$%d", func_call_id.c_str(), vn.c_str(), incr_autoidx())),
+                iv.size());
+            if (fc) add_src_attribute(tw->attributes, fc);
+            root_case->actions.push_back(RTLIL::SigSig(tw, iv));
+            input_mapping[vn] = RTLIL::SigSpec(tw);
+        }
     auto saved_static_vars = active_static_vars_;
     for (auto& [reg, vn] : static_regs) active_static_vars_.insert(vn);
     process_stmt_to_case(func_def->Stmt(), root_case, temp_result1_wire, input_mapping, func_name, func_temp_counter, func_call_id, local_var_widths);
@@ -3247,6 +3360,25 @@ UhdmImporter::FuncParamBind::FuncParamBind(UhdmImporter* i, const UHDM::task_fun
         if (!pa->Lhs() || !pa->Rhs()) continue;
         auto rhs = dynamic_cast<const UHDM::expr*>(pa->Rhs());
         if (!rhs) continue;
+        // A value over a FORMAL (a VHDL `alias av : ... is v`, or `constant
+        // n : integer := v'length`) is per call, bound by the inliner: read
+        // here, outside any call, `v` was an unknown module signal and got a
+        // fabricated 1-bit wire.
+        std::function<bool(const UHDM::any*, int)> names_formal = [&](const UHDM::any* e, int d) -> bool {
+            if (!e || d > 32) return false;
+            if (auto r = dynamic_cast<const UHDM::ref_obj*>(e))
+                return dynamic_cast<const UHDM::io_decl*>(r->Actual_group()) != nullptr;
+            if (auto op = dynamic_cast<const UHDM::operation*>(e)) {
+                if (op->Operands())
+                    for (auto o : *op->Operands())
+                        if (names_formal(o, d + 1)) return true;
+                return false;
+            }
+            if (auto at = dynamic_cast<const UHDM::attribute_name*>(e))
+                return names_formal(at->Prefix(), d + 1);
+            return false;
+        };
+        if (names_formal(rhs, 0)) continue;
         RTLIL::SigSpec v = imp->import_expression(rhs);
         if (v.size() > 0 && v.is_fully_const())
             m[std::string(pa->Lhs()->VpiName())] = v;
@@ -3449,6 +3581,28 @@ RTLIL::SigSpec UhdmImporter::handle_recursive_call(FunctionCallContext& ctx,
     return RTLIL::SigSpec(ctx.result_wire);
 }
 
+static bool is_unconstrained_vector_ts(const UHDM::typespec* ts) {
+    auto lt = dynamic_cast<const UHDM::logic_typespec*>(ts);
+    return lt && lt->VpiVector() && (!lt->Ranges() || lt->Ranges()->empty()) && !lt->Elem_typespec();
+}
+
+int UhdmImporter::vhdl_unconstrained_return_width(const UHDM::function* f,
+                                                  const std::vector<RTLIL::SigSpec>& args) {
+    if (!f || !is_vhdl_source(f) || !f->Return() || !f->Return()->Typespec()) return -1;
+    if (!is_unconstrained_vector_ts(f->Return()->Typespec()->Actual_typespec())) return -1;
+    int w = -1;
+    if (f->Io_decls()) {
+        size_t i = 0;
+        for (auto io : *f->Io_decls()) {
+            if (i >= args.size()) break;
+            const UHDM::typespec* ts = io->Typespec() ? io->Typespec()->Actual_typespec() : nullptr;
+            if (is_unconstrained_vector_ts(ts)) w = std::max(w, args[i].size());
+            i++;
+        }
+    }
+    return w > 0 ? w : -1;
+}
+
 // Generate process for a specific function context
 RTLIL::Process* UhdmImporter::generate_process_for_context(const FunctionCallContext& ctx) {
     uhdm_trace("UHDM: Generating process for function %s (instance: %s)\n", 
@@ -3464,6 +3618,8 @@ RTLIL::Process* UhdmImporter::generate_process_for_context(const FunctionCallCon
     if (ctx.func_def && ctx.func_def->Return()) {
         width = get_width(ctx.func_def->Return(), current_instance);
     }
+    if (int uw = vhdl_unconstrained_return_width(ctx.func_def, ctx.arguments); uw > 0)
+        width = uw;
     
     RTLIL::Wire* result_wire = module->addWire(RTLIL::escape_id(result_wire_name), width);
     
