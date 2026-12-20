@@ -138,6 +138,7 @@ GhdlGna/gna/issue328/t6.vhdl read-fail t6.vhdl:7.3-13.15: a process that waits f
 GhdlGna/gna/issue3456/generic_entity.vhdl read-fail generic_entity.vhdl:7: generic 'gc_reset_value' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not
 GhdlGna/gna/issue3476/repro.vhdl read-fail repro.vhdl:9: the value of 'a1' needs real arithmetic (a call of 'arctan'), which read_uhdm does not model: it would read the reals as integers (#2313)
 GhdlGna/gna/issue3531/repro.vhdl read-fail repro.vhdl:4: the value of 'a19_elab' needs real arithmetic (a call of 'arctan'), which read_uhdm does not model: it would read the reals as integers (#2313)
+GhdlGna/gna/issue38/bugreport_aliasprotected.vhdl read-fail bugreport_aliasprotected.vhdl:168.3-168.16: method 'clear' of protected-type variable 'myboolean': a shared variable of a protected type is supported only when ONE process uses it (#2252)
 GhdlGna/gna/issue418/tc749-2.vhdl read-fail tc749-2.vhdl:78: 'v49' is of a type holding REAL values and the design reads it: read_uhdm has no real type, and would compute with the reals as integers (#2313
 GhdlGna/gna/issue418/tc749.vhdl read-fail tc749.vhdl:206: 'v4' is of a type holding REAL values and the design reads it: read_uhdm has no real type, and would compute with the reals as integers (#2313)
 GhdlGna/gna/issue44/dffregister.vhdl read-fail dffregister.vhdl:7: generic 'word_size' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply t
