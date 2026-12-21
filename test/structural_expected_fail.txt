@@ -41,8 +41,6 @@
 mixed_sv_inst_array_vhdl_nand
 # wrong value: `wide <= (12 downto 6 => req, others => '0')` imports as `wide = {3'0, req[0] x7, 6'0}`: a vector-valued range choice in an aggregate replicates bit 0 instead of placing the vector (req=0010000 -> gnt differs from read_slang)
 mixed_vhdl_others_agg_sv_prio
-# wrong value: output y is constant x: the FORMAL-side type conversions `signed(y) => ys` (on the SV component) and `std_logic_vector(ys) => y` (on the VHDL entity) are dropped, clamp_mid.ys is undriven
-mixed_vhdl_unsigned_ports_sv_cmpsel
 # check -assert: combinational loop through `v` -- `variable v : std_logic_vector := "1001"; v := v xor a(7 downto 4);` in a process(all) reads v before writing it, so v carries state across activations (nvc); y (the inferred-constraint signal s, #2041) is proved, z has no synthesis oracle (GHDL here has no VHDL-2019 library)
 vhdl19_inferred_constraint
 
