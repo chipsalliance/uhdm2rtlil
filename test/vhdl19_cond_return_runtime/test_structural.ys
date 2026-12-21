@@ -1,0 +1,8 @@
+read_uhdm slpp_all/surelog.uhdm
+hierarchy -check -top vhdl19_cond_return_runtime
+proc
+flatten
+opt
+# every element of create_recurse(3, b) is b, and the three
+# lengths are 1, 0 and 3 (#2333)
+sat -prove o b -prove o0 b -prove o1 b -prove o2 b -verify

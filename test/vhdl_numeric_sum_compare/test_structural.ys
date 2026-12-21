@@ -1,0 +1,7 @@
+read_uhdm slpp_all/surelog.uhdm
+hierarchy -check -top vhdl_numeric_sum_compare
+proc
+flatten
+opt
+# both comparisons hold at 8 bits, so z = a (#2346)
+sat -prove z a -verify

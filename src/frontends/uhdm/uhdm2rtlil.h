@@ -2494,6 +2494,10 @@ struct UhdmImporter {
     bool is_expr_signed(const UHDM::expr* e);
     // VHDL integer arithmetic over narrow integer-subtype values (#2265).
     bool vhdl_integer_typed(const UHDM::any* o);
+    bool vhdl_enum_image_of(const UHDM::attribute_name* an, int64_t v, std::string& img,
+                            const UHDM::enum_const* lit = nullptr);
+    bool vhdl_enum_image(const UHDM::attribute_name* an, const UHDM::any* arg,
+                         const std::map<std::string, RTLIL::SigSpec>* input_mapping, std::string& img);
     // Element count of the VHDL ARRAY result the last top-level
     // evaluate_function_call returned (0: not an array with a known range).
     // That value is in the folded layout, the left element at the MSB.

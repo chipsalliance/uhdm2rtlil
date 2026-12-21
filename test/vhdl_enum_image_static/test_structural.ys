@@ -1,0 +1,7 @@
+read_uhdm slpp_all/surelog.uhdm
+hierarchy -check -top vhdl_enum_image_static
+proc
+flatten
+opt
+# every image is the literal's name, so o = k (#2358)
+sat -prove o k -verify

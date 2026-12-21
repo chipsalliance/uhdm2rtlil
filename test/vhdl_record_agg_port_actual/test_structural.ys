@@ -1,0 +1,7 @@
+read_uhdm slpp_all/surelog.uhdm
+hierarchy -check -top vhdl_record_agg_port_actual
+proc
+flatten
+opt
+# each element of the aggregate reaches its field (#2331)
+sat -prove ya s -prove yb n -verify

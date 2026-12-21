@@ -32,7 +32,6 @@ GhdlGna/gna/bug15993/cells.vhdl read-fail cells.vhdl:17: generic 'n' has no defa
 GhdlGna/gna/bug17309/master_testbench3.vhdl read-fail polyamplib.vhdl:1781.3-1796.23: a process that waits for a time ('wait for'), which only a simulator can run, but the design reads the signal 'sck' it writes (#
 GhdlGna/gna/bug17309/polyamplib.vhdl read-fail polyamplib.vhdl:1781.3-1796.23: a process that waits for a time ('wait for'), which only a simulator can run, but the design reads the signal 'sck' it writes (#
 GhdlGna/gna/bug24064/pp_fir_filter.vhd read-fail pp_fir_filter.vhd:152: the value of 'taps_rom' needs real arithmetic (a call of 'cos'), which read_uhdm does not model: it would read the reals as integers (#23
-GhdlGna/gna/bug7751/7751_extra_tests.vhd read-fail 7751_extra_tests.vhd:56: the value of 'e8_img1' is not a constant read_uhdm can compute, and the design reads it (#2313)
 GhdlGna/gna/bug7751/7751_tests.vhd read-fail 7751_tests.vhd:29: the value of 'bool_img1' is not a constant read_uhdm can compute, and the design reads it (#2313)
 GhdlGna/gna/fst01/ex1.vhdl read-fail ex1.vhdl:20.3-29.15: a process that waits for a time ('wait for'), which only a simulator can run, but the design reads the signal 'q' it writes (#2249)
 GhdlGna/gna/fst01/hier1.vhdl read-fail hier1.vhdl:21.3-30.15: a process that waits for a time ('wait for'), which only a simulator can run, but the design reads the signal 'q' it writes (#2249)
@@ -208,7 +207,6 @@ GhdlGnaCob/gna/bug094/topb.cob.vhdl read-fail entb.vhdl:13.7-13.8: shared variab
 GhdlGnaCob/gna/bug15993/cells.cob.vhdl read-fail cells.cob.vhdl:20: generic 'n' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply to VHDL),
 GhdlGnaCob/gna/bug17309/master_testbench3.cob.vhdl read-fail polyamplib.vhdl:1781.3-1796.23: a process that waits for a time ('wait for'), which only a simulator can run, but the design reads the signal 'sck' it writes (#
 GhdlGnaCob/gna/bug17309/polyamplib.cob.vhdl read-fail polyamplib.cob.vhdl:1784.3-1799.23: a process that waits for a time ('wait for'), which only a simulator can run, but the design reads the signal 'sck' it write
-GhdlGnaCob/gna/bug7751/7751_extra_tests.cob.vhd read-fail 7751_extra_tests.cob.vhd:72: the value of 'e8_img1' is not a constant read_uhdm can compute, and the design reads it (#2313)
 GhdlGnaCob/gna/issue1051/psi_tb_txt_util.use.vhd read-fail psi_tb_txt_util.vhd:463.7-465.16: the for loop over 'i' in function 'to_upper' has a bound read_uhdm cannot unroll (a run-time value wider than 8 bits, or a sha
 GhdlGnaCob/gna/issue1063/matching.cob.vhdl read-fail matching.cob.vhdl:15: the value of 'ceq11' is not a constant read_uhdm can compute, and the design reads it (#2313)
 GhdlGnaCob/gna/issue1549/ent6.cob.vhdl read-fail ent6.cob.vhdl:30: select 'c[1]' of the array formal 'c' is not supported
@@ -348,7 +346,6 @@ GhdlSynthCob/synth/err01/err_elab01.cob.vhdl read-fail Could not find wire 'mem'
 GhdlSynthCob/synth/err01/err_elab02.cob.vhdl read-fail Could not find wire 'mem' for bit select
 GhdlSynthCob/synth/err01/err_elab03.cob.vhdl read-fail err_elab03.cob.vhdl:12: the value of 'dft' is not a constant read_uhdm can compute, and the design reads it (#2313)
 GhdlSynthCob/synth/external01/externalerr07.cob.vhdl read-fail externalerr07.cob.vhdl:52: port 'r2' connects 'r2', of a type holding REAL values: read_uhdm has no real type, and would carry the reals as integers (#2313)
-GhdlSynthCob/synth/img01/img01.cob.vhdl read-fail img01.cob.vhdl:24.13-24.26: 'image of a value known only at run time (a string whose length depends on the value) is simulation-only state, but the design reads
 GhdlSynthCob/synth/issue1069/tb_ram41.cob.vhdl read-fail ram41.vhdl:34: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynthCob/synth/issue1074/blinky.cob.vhdl read-fail blinky.cob.vhdl:25: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynthCob/synth/issue2146/rom_test.cob.vhdl read-fail rom_test.cob.vhdl:22: generic 'config' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply to

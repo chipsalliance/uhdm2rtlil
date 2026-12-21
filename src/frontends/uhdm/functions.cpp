@@ -2725,6 +2725,16 @@ RTLIL::Const UhdmImporter::evaluate_single_operand(const any* operand,
                 }
             }
         }
+    } else if (auto at = dynamic_cast<const UHDM::attribute_name*>(operand);
+               at && std::string_view(at->VpiName()) == "image" && at->Arguments() &&
+               at->Arguments()->size() == 1 && is_vhdl_source(at)) {
+        // `T'image(x)` of an enumeration value inside a compile-time
+        // evaluation (`return state_t'image(x)` with x bound to IDLE,
+        // #2358): the literal's name.  Unsupported, it read 0, silently.
+        RTLIL::Const a = evaluate_single_operand((*at->Arguments())[0], local_vars);
+        std::string img;
+        if (a.size() > 0 && a.is_fully_def() && vhdl_enum_image_of(at, const_as_int64(a), img))
+            val = RTLIL::Const(img);
     } else if (auto at = dynamic_cast<const UHDM::attribute_name*>(operand)) {
         // 'length / 'left / 'right / 'high / 'low of a VHDL function local
         // or formal (numeric_std's `for I in 0 to RESULT'LEFT`): its range
@@ -5407,7 +5417,14 @@ int UhdmImporter::vhdl_unconstrained_return_width(const UHDM::function* f,
         if (!xe || const_formals.empty() || !foldable(x)) return false;
         bool sf = force_const_fold;
         force_const_fold = true;
+        // The formals of THIS call shadow an enclosing call's: import_ref_obj
+        // reads the innermost parameter frame first, which an inlined VHDL
+        // caller fills with its own constant formals (`size` = 3 one level
+        // up), so `size - 1` here folded against the caller's `size` and a
+        // recursion never reached its end (#2333).
+        func_param_binds_.push_back(const_formals);
         v = import_expression(xe, &const_formals);
+        func_param_binds_.pop_back();
         force_const_fold = sf;
         return v.size() > 0 && v.is_fully_const() && v.is_fully_def();
     };
@@ -5654,8 +5671,21 @@ int UhdmImporter::vhdl_unconstrained_return_width(const UHDM::function* f,
                         gargs.push_back(aw > 0 ? RTLIL::SigSpec(RTLIL::State::Sx, aw) : RTLIL::SigSpec());
                     }
                 // A recursion is sized only when its arguments fold, so the
-                // branch that ends it can be told apart.
-                if (g == f && !all_const) return -1;
+                // branch that ends it can be told apart -- or when some do
+                // and the others have a width (a run-time `init` next to a
+                // constant `size`, #2333): the branches then fold on the
+                // constant ones.  A budget bounds a recursion whose
+                // branches never fold.
+                static int budget = 0;
+                if (depth == 0) budget = 0;
+                if (g == f && !all_const) {
+                    bool some_const = false, all_sized = true;
+                    for (auto& ga : gargs) {
+                        if (ga.empty()) all_sized = false;
+                        else if (ga.is_fully_const() && ga.is_fully_def()) some_const = true;
+                    }
+                    if (!some_const || !all_sized || ++budget > 256) return -1;
+                }
                 depth++;
                 int gw = vhdl_unconstrained_return_width(g, gargs, fc);
                 depth--;
@@ -5701,6 +5731,13 @@ int UhdmImporter::vhdl_unconstrained_return_width(const UHDM::function* f,
                     // else b;`): its arms' width (#2108).
                     case vpiConditionOp: {
                         if (op->Operands()->size() != 3) return -1;
+                        // A condition over the constant formals picks its
+                        // arm: the one a recursion ends in (`return
+                        // t'(0 => init) when size = 1 else init & f(size - 1,
+                        // init)`, #2333) has a width of its own.
+                        RTLIL::SigSpec cv;
+                        if (fold_const((*op->Operands())[0], cv))
+                            return ew((*op->Operands())[cv.as_bool() ? 1 : 2]);
                         return std::max(ew((*op->Operands())[1]), ew((*op->Operands())[2]));
                     }
                     // A positional or keyed aggregate of the return type

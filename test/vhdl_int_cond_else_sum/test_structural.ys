@@ -1,0 +1,7 @@
+read_uhdm slpp_all/surelog.uhdm
+hierarchy -check -top vhdl_int_cond_else_sum
+proc
+flatten
+opt
+# chk holds for every input, so k = m (#2329)
+sat -prove k m -verify

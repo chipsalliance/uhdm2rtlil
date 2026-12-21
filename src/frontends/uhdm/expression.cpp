@@ -4552,6 +4552,13 @@ RTLIL::SigSpec UhdmImporter::import_expression(const expr* uhdm_expr, const std:
                     if (av.size() && av.is_fully_const() && av.is_fully_def())
                         return RTLIL::SigSpec(RTLIL::Const(std::to_string(const_as_int64(av.as_const()))));
                 }
+                // A STATIC enumeration value: the literal's name (#2358),
+                // lower case for a basic identifier (LRM 16.2.2), a character
+                // literal with its quotes.
+                if (!is_int) {
+                    std::string img;
+                    if (vhdl_enum_image(an, arg, input_mapping, img)) return RTLIL::SigSpec(RTLIL::Const(img));
+                }
             }
         }
         if (module && is_vhdl_source(uhdm_expr) &&
@@ -9263,6 +9270,20 @@ RTLIL::SigSpec UhdmImporter::import_expression(const expr* uhdm_expr, const std:
                         RTLIL::SigSpec arg_sig = vhdl_array_aggregate_actual(any_cast<const expr*>(arg), formal, arg_mapping);
                         if (arg_sig.empty())
                             arg_sig = import_expression(any_cast<const expr*>(arg), arg_mapping);
+                        // An operation over constant-bound formals (`size - 1`
+                        // inside an inlined body, `size` bound to 3) is that
+                        // constant: imported as a cell, the callee's guard
+                        // over it never folded and a recursion with a
+                        // run-time actual inlined both arms down to the
+                        // depth limit (#2333).
+                        if (!arg_sig.is_fully_const() && arg_mapping && is_vhdl_source(fc) &&
+                            arg->UhdmType() == uhdmoperation) {
+                            bool sf = force_const_fold;
+                            force_const_fold = true;
+                            RTLIL::SigSpec cv = import_expression(any_cast<const expr*>(arg), arg_mapping);
+                            force_const_fold = sf;
+                            if (cv.size() == arg_sig.size() && cv.is_fully_const() && cv.is_fully_def()) arg_sig = cv;
+                        }
                         args.push_back(arg_sig);
                         ai++;
                     }
@@ -11193,6 +11214,29 @@ static int vhdl_numeric_kind(const UHDM::any* e) {
             if (auto ae = dynamic_cast<const expr*>(ro->Actual_group()))
                 if (ae->Typespec()) ts = ae->Typespec()->Actual_typespec();
     }
+    // numeric_std's arithmetic on SIGNED / UNSIGNED returns the same type
+    // (an INTEGER operand converted to it): `unsigned(a) + unsigned(b)` is an
+    // UNSIGNED, so `unsigned(a) + unsigned(b) + 3` is sized by the rule
+    // below too.  Unknown, the outer `+ 3` took the 64-bit literal's width
+    // inside a comparison and never wrapped (#2346).
+    if (!ts && is_vhdl_source(e))
+        if (auto op = dynamic_cast<const operation*>(e); op && op->Operands() && !op->Operands()->empty()) {
+            switch (op->VpiOpType()) {
+                case vpiAddOp: case vpiSubOp: case vpiMultOp: case vpiDivOp: case vpiModOp:
+                case vpiVhdlModOp: case vpiMinusOp: case vpiAbsOp: {
+                    int k = -1;
+                    for (auto x : *op->Operands()) {
+                        int kx = vhdl_numeric_kind(x);
+                        if (kx < 0) continue;
+                        if (k >= 0 && kx != k) return -1;
+                        k = kx;
+                    }
+                    return k;
+                }
+                default:
+                    break;
+            }
+        }
     if (!ts || ts->UhdmType() != uhdmlogic_typespec) return -1;
     std::string tn(ts->VpiName());
     if (tn == "signed") return 1;
@@ -12484,6 +12528,21 @@ RTLIL::SigSpec UhdmImporter::import_operation(const operation* uhdm_op, const UH
                     if (!lt) lt = assignment_lhs_hier_path_typespec(uhdm_op);
                     if (lt && lt->UhdmType() == uhdmstruct_typespec) cand = lt;
                 }
+                // A VHDL PORT ACTUAL (`port map (r => (a => s, b => n))`):
+                // the aggregate takes the record FORMAL's type.  Without it
+                // each element kept its actual's width, the 8-bit concat was
+                // resized to the 36-bit port as one vector and `r.a` read
+                // the wrong bits (#2331; the array case is #2268).
+                if ((!cand || cand->UhdmType() != uhdmstruct_typespec) && is_vhdl_source(uhdm_op) &&
+                    uhdm_op->VpiParent())
+                    if (auto pp = dynamic_cast<const UHDM::port*>(uhdm_op->VpiParent());
+                        pp && pp->High_conn() == uhdm_op) {
+                        const UHDM::typespec* pt = pp->Typespec() ? pp->Typespec()->Actual_typespec() : nullptr;
+                        if ((!pt || pt->UhdmType() != uhdmstruct_typespec))
+                            if (auto lc = dynamic_cast<const UHDM::expr*>(pp->Low_conn()); lc && lc->Typespec())
+                                pt = lc->Typespec()->Actual_typespec();
+                        if (pt && pt->UhdmType() == uhdmstruct_typespec) cand = pt;
+                    }
                 if (cand && cand->UhdmType() == uhdmstruct_typespec)
                     struct_ts = any_cast<const UHDM::struct_typespec*>(cand);
             }
@@ -13903,8 +13962,14 @@ RTLIL::SigSpec UhdmImporter::import_operation(const operation* uhdm_op, const UH
             auto e1 = any_cast<const expr*>(uops[1]);
             ops_all_signed = e0 && e1 && is_expr_signed(e0) && is_expr_signed(e1);
         }
-        if (ctx_unsigned_entry || !ops_all_signed)
+        // A VHDL relational operand's signedness is its TYPE's, never the
+        // context's: an else arm of a conditional expression of BOOLEANs
+        // (`true when m = 0 else y = a + b + 1`) is no reason to compare
+        // unsigned (#2329).
+        if ((ctx_unsigned_entry && !is_vhdl_source(uhdm_op)) || !ops_all_signed)
             expression_context_unsigned = true;
+        else if (is_vhdl_source(uhdm_op))
+            expression_context_unsigned = false;
     }
     // Arithmetic / bitwise binary operators are context-determined (LRM
     // 11.6.1, Table 11-21): every operand is evaluated at the width of the
@@ -13928,6 +13993,31 @@ RTLIL::SigSpec UhdmImporter::import_operation(const operation* uhdm_op, const UH
                              context_operand_width((*uhdm_op->Operands())[1], input_mapping));
             if (w > expression_context_width) expression_context_width = w;
         }
+    }
+    // A VHDL conditional expression whose condition is STATIC evaluates only
+    // the arm it selects (LRM 9.3.9).  Both imported, `return t'(0 => init)
+    // when size = 1 else init & f(size - 1, init)` inlined the recursion past
+    // its end down to the depth limit, and `nullarray when size = 0 else rv`
+    // took the length of the longer arm (#2333).
+    // The condition imported here is reused below, not imported twice.
+    RTLIL::SigSpec vhdl_cond_pre;
+    if (op_type == vpiConditionOp && is_vhdl_source(uhdm_op) && uhdm_op->Operands() &&
+        uhdm_op->Operands()->size() == 3) {
+        const int sw = expression_context_width;
+        const bool su = expression_context_unsigned;
+        expression_context_width = 0;
+        expression_context_unsigned = false;
+        RTLIL::SigSpec c = import_condition((*uhdm_op->Operands())[0], input_mapping);
+        expression_context_width = sw;
+        expression_context_unsigned = su;
+        if (c.size() && c.is_fully_const() && c.is_fully_def()) {
+            RTLIL::SigSpec r =
+                import_expression(any_cast<const expr*>((*uhdm_op->Operands())[c.as_bool() ? 1 : 2]), input_mapping);
+            expression_context_width = saved_ctx_for_concat_operands;
+            expression_context_unsigned = saved_ctx_unsigned;
+            if (!r.empty()) return r;
+        }
+        vhdl_cond_pre = c;
     }
     if (uhdm_op->Operands()) {
         if (op_type == vpiConditionOp) {
@@ -14037,6 +14127,8 @@ RTLIL::SigSpec UhdmImporter::import_operation(const operation* uhdm_op, const UH
             }
             RTLIL::SigSpec op_sig = short_circuit
                 ? RTLIL::SigSpec(RTLIL::State::S0, 1)
+                : (op_type == vpiConditionOp && operands.empty() && !vhdl_cond_pre.empty())
+                ? vhdl_cond_pre
                 : bool_ctx_operand
                 ? import_condition(operand, input_mapping)
                 : import_expression(any_cast<const expr*>(operand), input_mapping);
@@ -19247,6 +19339,79 @@ RTLIL::SigSpec UhdmImporter::import_attribute_name(const attribute_name* an,
                 for (auto ci : *cs->Case_items()) scan(ci->Stmt());
         };
         if (f) scan(f->Stmt());
+        // ... unless the conditional's condition is STATIC for this call
+        // (`size = 0` with `size` bound to a literal, #2333): only the
+        // selected arm is evaluated, and its length is the result's.  A
+        // local of a null range there has none.
+        if (ew > 0 && !one_return && nret == 1 && f && f->Io_decls() && fc->Tf_call_args() &&
+            fc->Tf_call_args()->size() == f->Io_decls()->size()) {
+            const return_stmt* the_ret = nullptr;
+            std::function<void(const any*)> find_ret = [&](const any* st) {
+                if (!st || the_ret) return;
+                if (auto rs = dynamic_cast<const return_stmt*>(st)) { the_ret = rs; return; }
+                if (auto b = dynamic_cast<const UHDM::begin*>(st); b && b->Stmts())
+                    for (auto x : *b->Stmts()) find_ret(x);
+                if (auto nb = dynamic_cast<const named_begin*>(st); nb && nb->Stmts())
+                    for (auto x : *nb->Stmts()) find_ret(x);
+            };
+            find_ret(f->Stmt());
+            auto cop = the_ret ? dynamic_cast<const operation*>(the_ret->VpiCondition()) : nullptr;
+            if (cop && cop->VpiOpType() == vpiConditionOp && cop->Operands() && cop->Operands()->size() == 3) {
+                std::vector<RTLIL::SigSpec> args;
+                std::map<std::string, RTLIL::SigSpec> formals;
+                for (size_t k = 0; k < fc->Tf_call_args()->size(); k++) {
+                    RTLIL::SigSpec a = import_expression(any_cast<const expr*>((*fc->Tf_call_args())[k]), input_mapping);
+                    args.push_back(a);
+                    if (a.size() && a.is_fully_const() && a.is_fully_def())
+                        formals[std::string((*f->Io_decls())[k]->VpiName())] = a;
+                }
+                // Only a condition over the constant formals and literals:
+                // any other name would be imported as an unknown signal.
+                std::function<bool(const any*)> over_formals = [&](const any* x) -> bool {
+                    if (!x) return false;
+                    if (x->UhdmType() == uhdmconstant) return true;
+                    if (auto r = dynamic_cast<const ref_obj*>(x))
+                        return r->UhdmType() == uhdmref_obj && formals.count(std::string(r->VpiName()));
+                    if (auto o = dynamic_cast<const operation*>(x)) {
+                        if (!o->Operands()) return false;
+                        for (auto y : *o->Operands())
+                            if (!over_formals(y)) return false;
+                        return true;
+                    }
+                    return false;
+                };
+                RTLIL::SigSpec c;
+                if (over_formals((*cop->Operands())[0])) {
+                    bool sf = force_const_fold;
+                    force_const_fold = true;
+                    func_param_binds_.push_back(formals);
+                    c = import_expression(any_cast<const expr*>((*cop->Operands())[0]), &formals);
+                    func_param_binds_.pop_back();
+                    force_const_fold = sf;
+                }
+                if (c.size() && c.is_fully_const() && c.is_fully_def()) {
+                    const any* arm = (*cop->Operands())[c.as_bool() ? 1 : 2];
+                    // A local declared over a static NULL range (`variable
+                    // nullarray : t(1 to 0)`).
+                    if (auto r = dynamic_cast<const ref_obj*>(arm))
+                        if (auto av = dynamic_cast<const array_var*>(r->Actual_group());
+                            av && av->Ranges() && av->Ranges()->size() == 1) {
+                            const range* rg = (*av->Ranges())[0];
+                            auto lc = dynamic_cast<const constant*>(rg->Left_expr());
+                            auto rc = dynamic_cast<const constant*>(rg->Right_expr());
+                            if (lc && rc) {
+                                long long l = parse_vpi_value_to_int64(std::string(lc->VpiValue()));
+                                long long rr = parse_vpi_value_to_int64(std::string(rc->VpiValue()));
+                                if (vhdl_null_range(rg, l, rr))
+                                    return RTLIL::SigSpec(RTLIL::Const(0, kVhdlIntegerWidth));
+                            }
+                        }
+                    int w = vhdl_unconstrained_return_width(f, args, fc);
+                    if (w > 0 && w % ew == 0)
+                        return RTLIL::SigSpec(RTLIL::Const((long long)(w / ew), kVhdlIntegerWidth));
+                }
+            }
+        }
         if (nret != 1) one_return = false;
         if (ew > 0 && one_return) {
             RTLIL::SigSpec v = import_expression(any_cast<const expr*>(an->Prefix()), input_mapping);
@@ -32529,6 +32694,48 @@ bool UhdmImporter::vhdl_integer_typed(const UHDM::any* o) {
     return false;
 }
 
+// `T'image(x)` of a STATIC value of an enumeration type T (#2358): the
+// literal's name, lower case for a basic identifier (LRM 16.2.2), with its
+// quotes for a character literal (Surelog keeps them in the name).  `x` is a
+// literal, or a formal / constant that folds to one inside a compile-time
+// evaluation.  False when T is not an enumeration or x does not fold.
+bool UhdmImporter::vhdl_enum_image_of(const UHDM::attribute_name* an, int64_t v, std::string& img,
+                                      const UHDM::enum_const* lit) {
+    const enum_typespec* et = nullptr;
+    if (auto rt = dynamic_cast<const ref_typespec*>(an->Prefix()))
+        et = dynamic_cast<const enum_typespec*>(rt->Actual_typespec());
+    if (!et || !et->Enum_consts() || et->Enum_consts()->empty()) return false;
+    if (lit) {
+        bool ours = false;
+        for (auto ec : *et->Enum_consts()) ours |= ec == lit;
+        if (!ours) return false;
+    } else {
+        for (auto ec : *et->Enum_consts())
+            if (parse_vpi_value_to_int64(std::string(ec->VpiValue())) == v) { lit = ec; break; }
+        if (!lit) return false;
+    }
+    img = std::string(lit->VpiName());
+    if (img.empty()) return false;
+    if (img[0] != '\\' && img[0] != '\'')
+        std::transform(img.begin(), img.end(), img.begin(), ::tolower);
+    return true;
+}
+
+bool UhdmImporter::vhdl_enum_image(const UHDM::attribute_name* an, const UHDM::any* arg,
+                                   const std::map<std::string, RTLIL::SigSpec>* input_mapping, std::string& img) {
+    if (auto r = dynamic_cast<const ref_obj*>(arg))
+        if (auto lit = dynamic_cast<const enum_const*>(r->Actual_group()))
+            return vhdl_enum_image_of(an, 0, img, lit);
+    auto ex = dynamic_cast<const expr*>(arg);
+    if (!ex) return false;
+    bool sf = force_const_fold;
+    force_const_fold = true;
+    RTLIL::SigSpec av = import_expression(ex, input_mapping);
+    force_const_fold = sf;
+    if (!av.size() || !av.is_fully_const() || !av.is_fully_def()) return false;
+    return vhdl_enum_image_of(an, const_as_int64(av.as_const()), img);
+}
+
 // An arithmetic or relational operation over VHDL integer-typed values: each
 // operand is extended by its OWN sign (a `natural range 0 to 15` value is a
 // 4-bit unsigned, an `integer range -128 to 127` one an 8-bit signed) to at
@@ -32560,10 +32767,21 @@ RTLIL::SigSpec UhdmImporter::import_vhdl_integer_op(const UHDM::operation* op,
     std::vector<bool> sg;
     int saved_ctx = expression_context_width;
     expression_context_width = 0;
+    // An INTEGER operand is signed whatever the enclosing context: under a
+    // conditional expression of BOOLEANs (unsigned in the SystemVerilog
+    // sense), `y = a + b + 1` in an else arm passed that unsigned context on
+    // to the outer `+ 1`, which zero-extended the 32-bit signed `a + b`: a
+    // negative sum read 2**32 + sum (#2329).
+    const bool saved_ctx_unsigned = expression_context_unsigned;
+    expression_context_unsigned = false;
     bool narrow = false;
     for (auto x : *op->Operands()) {
         RTLIL::SigSpec s = import_expression(any_cast<const expr*>(x), input_mapping);
-        if (s.empty()) { expression_context_width = saved_ctx; return RTLIL::SigSpec(); }
+        if (s.empty()) {
+            expression_context_width = saved_ctx;
+            expression_context_unsigned = saved_ctx_unsigned;
+            return RTLIL::SigSpec();
+        }
         bool signd = (s.is_wire() && s.as_wire()->is_signed) || is_expr_signed(any_cast<const expr*>(x));
         // An integer literal is a two's complement value at its own width.
         if (x->UhdmType() == uhdmconstant) signd = true;
@@ -32572,6 +32790,7 @@ RTLIL::SigSpec UhdmImporter::import_vhdl_integer_op(const UHDM::operation* op,
         sg.push_back(signd);
     }
     expression_context_width = saved_ctx;
+    expression_context_unsigned = saved_ctx_unsigned;
     if (!narrow) return RTLIL::SigSpec();
     int w = 32;
     for (auto& s : v) w = std::max(w, s.size());
