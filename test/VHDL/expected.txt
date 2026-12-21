@@ -134,9 +134,11 @@ GhdlGna/gna/issue317/PoC/tb/sort/sortnet/sortnet_tb.pkg.vhdl read-fail sortnet_t
 GhdlGna/gna/issue317/my_config.vhdl read-fail sortnet_tb.pkg.vhdl:120: select 'dv[63]' of the array formal 'dv' is not supported
 GhdlGna/gna/issue317/my_project.vhdl read-fail sortnet_tb.pkg.vhdl:120: select 'dv[63]' of the array formal 'dv' is not supported
 GhdlGna/gna/issue328/t6.vhdl read-fail t6.vhdl:7.3-13.15: a process that waits for a time ('wait for'), which only a simulator can run, but the design reads the signal 's' it writes (#2249)
+GhdlGna/gna/issue339/test_bench.vhdl read-fail test_pkg.vhdl:17: call of 'to_sfixed' with the REAL formal 'arg': read_uhdm has no real arithmetic, and would read the value as an integer (#2313)
 GhdlGna/gna/issue3456/generic_entity.vhdl read-fail generic_entity.vhdl:7: generic 'gc_reset_value' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not
 GhdlGna/gna/issue3476/repro.vhdl read-fail repro.vhdl:9: the value of 'a1' needs real arithmetic (a call of 'arctan'), which read_uhdm does not model: it would read the reals as integers (#2313)
 GhdlGna/gna/issue3531/repro.vhdl read-fail repro.vhdl:4: the value of 'a19_elab' needs real arithmetic (a call of 'arctan'), which read_uhdm does not model: it would read the reals as integers (#2313)
+GhdlGna/gna/issue3537/t.vhdl read-fail t.vhdl:4: the value of 'c1' needs real arithmetic (a call of 'mod'), which read_uhdm does not model: it would read the reals as integers (#2313)
 GhdlGna/gna/issue38/bugreport_aliasprotected.vhdl read-fail bugreport_aliasprotected.vhdl:168.3-168.16: method 'clear' of protected-type variable 'myboolean': a shared variable of a protected type is supported only when ONE process uses it (#2252)
 GhdlGna/gna/issue418/tc749-2.vhdl read-fail tc749-2.vhdl:78: 'v49' is of a type holding REAL values and the design reads it: read_uhdm has no real type, and would compute with the reals as integers (#2313
 GhdlGna/gna/issue418/tc749.vhdl read-fail tc749.vhdl:206: 'v4' is of a type holding REAL values and the design reads it: read_uhdm has no real type, and would compute with the reals as integers (#2313)
@@ -163,7 +165,6 @@ GhdlGna/gna/ticket32/arith_prefix_and.vhdl read-fail simulation.vhdl:77.3-77.7: 
 GhdlGna/gna/ticket32/arith_prefix_and_tb.vhdl read-fail simulation.vhdl:77.3-77.7: shared variable 'pass' declared in package 'simulation' is one object shared by every process that uses it, which read_uhdm does not  (#2256)
 GhdlGna/gna/ticket32/muxcy.vhdl read-fail simulation.vhdl:77.3-77.7: shared variable 'pass' declared in package 'simulation' is one object shared by every process that uses it, which read_uhdm does not  (#2256)
 GhdlGna/gna/ticket32/simulation.vhdl read-fail simulation.vhdl:77.3-77.7: shared variable 'pass' declared in package 'simulation' is one object shared by every process that uses it, which read_uhdm does not  (#2256)
-GhdlGna/gna/ticket37/genchar.vhdl read-fail genchar.vhdl:2: generic 'val' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply to VHDL), a
 GhdlGna/gna/ticket40/generic_when.vhdl read-fail generic_when.vhdl:7: generic 'foo' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply to VHD
 GhdlGna/gna/ticket47/ent.vhdl read-fail ent.vhdl:2: generic 'str' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply to VHDL), and t
 GhdlGna/gna/ticket71/bug.vhdl read-fail bug.vhdl:27.3-33.15: a process that waits for a time ('wait for'), which only a simulator can run, but the design reads the signal 'prt' it writes (#2249)
@@ -226,6 +227,8 @@ GhdlGnaCob/gna/issue2/sortnet_BitonicSort_tb.cob.vhdl read-fail sortnet_BitonicS
 GhdlGnaCob/gna/issue2/sortnet_OddEvenSort_tb.cob.vhdl read-fail sortnet_OddEvenSort_tb.cob.vhdl:103: select 'kv[7]' of the array formal 'kv' is not supported
 GhdlGnaCob/gna/issue2038/testbench.cob.vhdl read-fail modulator.vhdl:18.3-44.26: a process that waits for a time ('wait for'), which only a simulator can run, but the design reads the signal 'busy' it writes (#2249
 GhdlGnaCob/gna/issue2038/types_pkg.use.vhdl read-fail modulator.vhdl:18.3-44.26: a process that waits for a time ('wait for'), which only a simulator can run, but the design reads the signal 'busy' it writes (#2249
+GhdlGnaCob/gna/issue2097/tb_fixed1.cob.vhdl read-fail tb_fixed1.cob.vhdl:43: call of 'to_sfixed' with the REAL formal 'arg': read_uhdm has no real arithmetic, and would read the value as an integer (#2313)
+GhdlGnaCob/gna/issue2097/tb_fixed2.cob.vhdl read-fail tb_fixed2.cob.vhdl:43: call of 'to_sfixed' with the REAL formal 'arg': read_uhdm has no real arithmetic, and would read the value as an integer (#2313)
 GhdlGnaCob/gna/issue2166/sram.cob.vhdl read-fail MemoryGenericPkg.vhd:1463.12-1463.44: method 'memread' of protected-type variable 'memorystore': a shared variable of a protected type is supported only when ON
 GhdlGnaCob/gna/issue2185/avm_arbit.cob.vhd read-fail avm_arbit.cob.vhd:13: generic 'g_address_size' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not
 GhdlGnaCob/gna/issue2185/avm_master.cob.vhd read-fail avm_master.cob.vhd:31: generic 'g_address_size' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not
@@ -287,6 +290,7 @@ GhdlGnaCob/gna/issue648/ice.cob.vhdl read-fail ice.cob.vhdl:6: call of 'ceil' re
 GhdlGnaCob/gna/issue690/source.cob.vhdl read-fail source.cob.vhdl:11: generic 'stm_file' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply to
 GhdlGnaCob/gna/issue795/tb_ex.cob.vhdl read-fail ex.vhdl:45.13-45.28: VHDL subprogram 'end_of_file' assigns state outside itself (a protected type's state) in a combinational process, which the reader does not (correct refusal: file-driven stimulus with timed waits)
 GhdlGnaCob/gna/issue807/reproct.cob.vhdl read-fail reproct.cob.vhdl:31: port 'i_t_rec1_1' connects 'i_t_rec1_1', of a type holding REAL values: read_uhdm has no real type, and would carry the reals as integers (
+GhdlGnaCob/gna/issue816/test.cob.vhdl read-fail integer_vector_ptr_pkg-body-2002p.vhd:297.20-302.6: method 'new_vector' of protected-type variable 'vec_ptr_storage': a shared variable of a protected type is s
 GhdlGnaCob/gna/ticket32/arith_prefix_and_tb.cob.vhdl read-fail simulation.vhdl:77.3-77.7: shared variable 'pass' declared in package 'simulation' is one object shared by every process that uses it, which read_uhdm does not  (#2256)
 GhdlGnaCob/gna/ticket71/bug.cob.vhdl read-fail bug.cob.vhdl:30.3-36.15: a process that waits for a time ('wait for'), which only a simulator can run, but the design reads the signal 'prt' it writes (#2249)
 GhdlGnaCob/gna/ticket89/x_ieee_proposed/src/standard_additions_c.use.vhdl read-fail methods_pkg.vhd:1148.12-1148.41: shared variable 'shared_alert_file_name_is_set' declared in package 'methods_pkg' is one object shared by every process that us (#2256)
@@ -312,6 +316,7 @@ GhdlSynth/synth/issue1244/ram_protected_sharedvar.vhd read-fail ram_protected_sh
 GhdlSynth/synth/issue1271/issue.vhdl read-fail issue.vhdl:11: the value of 'k_foo' is not a constant read_uhdm can compute, and the design reads it (#2313)
 GhdlSynth/synth/issue1324/st.vhdl read-fail st.vhdl:13.40-13.41: VHDL subprogram 'f' assigns state outside itself (cnt) in a combinational process, which the reader does not thread through yet (#2044)
 GhdlSynth/synth/issue1460/tb_division_float.vhdl read-fail tb_division_float.vhdl:11: call of 'to_float' with a REAL argument #1: read_uhdm has no real arithmetic, and would read the value as an integer (#2313)
+GhdlSynth/synth/issue1665/test.vhdl read-fail test.vhdl:10: the value of 'test2' needs real arithmetic (a call of '**'), which read_uhdm does not model: it would read the reals as integers (#2313)
 GhdlSynth/synth/issue1911/neorv32_fifo.vhd read-fail neorv32_fifo.vhd:47: generic 'fifo_safe' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply
 GhdlSynth/synth/issue1911/neorv32_package.vhd read-fail neorv32_fifo.vhd:47: generic 'fifo_safe' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply
 GhdlSynth/synth/issue1920/ent1.vhdl read-fail ent1.vhdl:24: the value of 'c' is not a constant read_uhdm can compute, and the design reads it (#2313)
@@ -320,7 +325,6 @@ GhdlSynth/synth/issue2037/crc_entity_draft.vhd read-fail crc_entity_draft.vhd:36
 GhdlSynth/synth/issue2079/ent.vhdl timeout yosys
 GhdlSynth/synth/issue2146/rom_test.vhdl read-fail rom_test.vhdl:7: generic 'config' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply to VHDL
 GhdlSynth/synth/issue2149/rom_test.vhdl read-fail rom_test.vhdl:7: generic 'config' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply to VHDL
-GhdlSynth/synth/issue2176/math_real_test.vhdl read-fail math_real_test.vhdl:17: call of 'floor' returns a REAL: read_uhdm has no real arithmetic, and would read the value as an integer (#2313)
 GhdlSynth/synth/issue2214/avm_cache.vhd read-fail avm_cache.vhd:12: generic 'g_cache_size' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply
 GhdlSynth/synth/issue2270/fun.vhdl read-fail fun.vhdl:59.13-59.20: VHDL subprogram 'get_fp3' assigns state outside itself (fp3) in a combinational process, which the reader does not thread through yet (#20
 GhdlSynth/synth/issue2461/argmin.vhdl read-fail insere.vhdl:6: generic 'gen_n_elementos' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply
@@ -348,9 +352,9 @@ GhdlSynthCob/synth/err01/err_elab03.cob.vhdl read-fail err_elab03.cob.vhdl:12: t
 GhdlSynthCob/synth/external01/externalerr07.cob.vhdl read-fail externalerr07.cob.vhdl:52: port 'r2' connects 'r2', of a type holding REAL values: read_uhdm has no real type, and would carry the reals as integers (#2313)
 GhdlSynthCob/synth/issue1069/tb_ram41.cob.vhdl read-fail ram41.vhdl:34: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
 GhdlSynthCob/synth/issue1074/blinky.cob.vhdl read-fail blinky.cob.vhdl:25: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027)
+GhdlSynthCob/synth/issue1665/test.cob.vhdl read-fail test.cob.vhdl:15: the value of 'test2' needs real arithmetic (a call of '**'), which read_uhdm does not model: it would read the reals as integers (#2313)
 GhdlSynthCob/synth/issue2146/rom_test.cob.vhdl read-fail rom_test.cob.vhdl:22: generic 'config' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply to
 GhdlSynthCob/synth/issue2149/rom_test.cob.vhdl read-fail rom_test.cob.vhdl:22: generic 'config' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply to
-GhdlSynthCob/synth/issue2176/math_real_test.cob.vhdl read-fail math_real_test.cob.vhdl:15: call of 'floor' returns a REAL: read_uhdm has no real arithmetic, and would read the value as an integer (#2313)
 GhdlSynthCob/synth/issue2177/clock_functions_pack.use.vhd read-fail clock_functions_pack.vhd:65: unsupported VHDL clocked-process shape: `rising_edge` is not the edge test of a recognised clocked process (#2027) (correct refusal: rising_edge of a record clock as a value, not a clocked process)
 GhdlSynthCob/synth/issue2214/avm_cache.cob.vhd read-fail avm_cache.cob.vhd:25: generic 'g_cache_size' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not ap
 GhdlSynthCob/synth/issue2461/argmin.cob.vhdl read-fail insere.vhdl:6: generic 'gen_n_elementos' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply
@@ -447,7 +451,6 @@ GhdlVests/vhdl-93/billowitch/compliant/tc3078.vhd read-fail tc3078.vhd:50.3-73.1
 GhdlVests/vhdl-93/billowitch/compliant/tc3079.vhd read-fail tc3079.vhd:50.3-73.15: a process that waits for a time ('wait for'), which only a simulator can run, but the design reads the signal 'f1' it writes (#2249)
 GhdlVests/vhdl-93/billowitch/compliant/tc3080.vhd read-fail tc3080.vhd:50.3-73.15: a process that waits for a time ('wait for'), which only a simulator can run, but the design reads the signal 'f1' it writes (#2249)
 GhdlVests/vhdl-93/billowitch/compliant/tc3123.vhd read-fail tc3123.vhd:47: port 'socket_p6' connects 'socket_p6', of a type holding REAL values: read_uhdm has no real type, and would carry the reals as integers (#2313)
-GhdlVests/vhdl-93/billowitch/compliant/tc32.vhd read-fail tc32.vhd:81: the value of 'us1_con_1' is not a constant read_uhdm can compute, and the design reads it (#2313)
 GhdlVests/vhdl-93/billowitch/compliant/tc411.vhd read-fail tc411.vhd:86: call of 'scalar_complex' returns a REAL: read_uhdm has no real arithmetic, and would read the value as an integer (#2313)
 GhdlVests/vhdl-93/billowitch/compliant/tc417.vhd read-fail tc417.vhd:80: 's1' is of a type holding REAL values and the design reads it: read_uhdm has no real type, and would compute with the reals as integers (#2313)
 GhdlVests/vhdl-93/billowitch/compliant/tc425.vhd read-fail tc425.vhd:81: 's1' is of a type holding REAL values and the design reads it: read_uhdm has no real type, and would compute with the reals as integers (#2313)
@@ -627,7 +630,6 @@ GhdlVestsCob/vhdl-93/billowitch/compliant/tc311.cob.vhd read-fail tc311.cob.vhd:
 GhdlVestsCob/vhdl-93/billowitch/compliant/tc312.cob.vhd read-fail tc312.cob.vhd:48: 'v3' is of a type holding REAL values and the design reads it: read_uhdm has no real type, and would compute with the reals as integers (#2313
 GhdlVestsCob/vhdl-93/billowitch/compliant/tc3123.cob.vhd read-fail tc3123.cob.vhd:50: port 'socket_p6' connects 'socket_p6', of a type holding REAL values: read_uhdm has no real type, and would carry the reals as integers (#231
 GhdlVestsCob/vhdl-93/billowitch/compliant/tc313.cob.vhd read-fail tc313.cob.vhd:44: 'k1' is of a type holding REAL values and the design reads it: read_uhdm has no real type, and would compute with the reals as integers (#2313
-GhdlVestsCob/vhdl-93/billowitch/compliant/tc32.cob.vhd read-fail tc32.cob.vhd:122: the value of 'us1_con_1' is not a constant read_uhdm can compute, and the design reads it (#2313)
 GhdlVestsCob/vhdl-93/billowitch/compliant/tc320.cob.vhd read-fail tc320.cob.vhd:48: 'k' is of a type holding REAL values and the design reads it: read_uhdm has no real type, and would compute with the reals as integers (#2313)
 GhdlVestsCob/vhdl-93/billowitch/compliant/tc326.cob.vhd read-fail tc326.cob.vhd:53: 'k' is of a type holding REAL values and the design reads it: read_uhdm has no real type, and would compute with the reals as integers (#2313)
 GhdlVestsCob/vhdl-93/billowitch/compliant/tc341.cob.vhd read-fail tc341.cob.vhd:51.5-51.20: 'v_a1_a1_s(..)(..)' selects an element of an element of a VHDL array of arrays, which is not supported yet (#2320)
@@ -672,7 +674,6 @@ IeeeVhdlPackages/testbench/complex_tests.vhdl read-fail complex_tests.vhdl:83: g
 IeeeVhdlPackages/testbench/real_tests.vhdl read-fail real_tests.vhdl:83: generic 'runner_cfg' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply
 IeeeVhdlPackages/testbench/test_fixed2.vhdl read-fail test_fixed2.vhdl:13: generic 'runner_cfg' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply
 IeeeVhdlPackages/testbench/test_fp32.vhdl read-fail test_fp32.vhdl:14: generic 'runner_cfg' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply t
-IeeeVhdlPackages/testbench/test_fpfixed.vhdl read-fail test_fpfixed.vhdl:16: generic 'runner_cfg' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not appl
 IeeeVhdlPackages/testbench/test_fphdl64.vhdl read-fail test_fphdl64.vhdl:14: generic 'runner_cfg' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not appl
 IeeeVhdlPackages/testbench/test_fphdlbase.vhdl read-fail test_fphdlbase.vhdl:16: generic 'runner_cfg' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not ap
 IeeeVhdlPackages/testbench/test_new1164.vhdl read-fail test_new1164.vhdl:19: generic 'runner_cfg' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not appl
@@ -821,7 +822,6 @@ NvcRegressCob/regress/issue877.cob.vhd read-fail issue877.cob.vhd:32.13-32.26: p
 NvcRegressCob/regress/issue881.cob.vhd read-fail issue881.cob.vhd:74: port 'ar' connects 'ar', of a type holding REAL values: read_uhdm has no real type, and would carry the reals as integers (#2313)
 NvcRegressCob/regress/issue887.cob.vhd read-fail issue887.cob.vhd:33: call of 'calcpercentcov' returns a REAL: read_uhdm has no real arithmetic, and would read the value as an integer (#2313)
 NvcRegressCob/regress/issue903.cob.vhd read-fail issue903.cob.vhd:26: call of 'compare' with the REAL formal 'expected': read_uhdm has no real arithmetic, and would read the value as an integer (#2313)
-NvcRegressCob/regress/issue943.cob.vhd read-fail issue943.cob.vhd:65.17-65.23: VHDL subprogram 'get' assigns state outside itself (a protected type's state) in a combinational process, which the reader does no (#2252)
 NvcRegressCob/regress/issue983.cob.vhd read-fail issue983.cob.vhd:6: generic 'a' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply to VHDL),
 NvcRegressCob/regress/open1.cob.vhd read-fail open1.cob.vhd:15.5-23.17: a process that waits for a time ('wait for'), which only a simulator can run, but the design reads the signal 'o0' it writes (#2249)
 NvcRegressCob/regress/predef6.cob.vhd read-fail predef6.cob.vhd:6: port 'r' connects 'r', of a type holding REAL values: read_uhdm has no real type, and would carry the reals as integers (#2313)
@@ -872,7 +872,6 @@ NvcUnit/sem/genpack5.vhd read-fail genpack5.vhd:27: port 'x' connects 'x', of a 
 NvcUnit/sem/protected.vhd read-fail protected.vhd:120.16-120.23: VHDL subprogram 'value' assigns state outside itself (a protected type's state) in a combinational process, which the reader does n (#2252)
 NvcUnit/sem/real.vhd read-fail real.vhd:6: 'x' is of a type holding REAL values and the design reads it: read_uhdm has no real type, and would compute with the reals as integers (#2313)
 NvcUnit/simp/allsens.vhd read-fail Found logic loop through $mux cell `\allsens.$procmux$239' (allsens.vhd:58.18-58.21|allsens.vhd:57.9-62.18).
-NvcUnit/simp/ffold.vhd read-fail ffold.vhd:293: call of 'approx' with the REAL formal 'x': read_uhdm has no real arithmetic, and would read the value as an integer (#2313)
 NvcUnitCob/elab/genpack5.cob.vhd read-fail genpack5.cob.vhd:51: port 'xr' connects 'xr', of a type holding REAL values: read_uhdm has no real type, and would carry the reals as integers (#2313)
 NvcUnitCob/elab/signal34.cob.vhd timeout yosys: memory limit
 NvcUnitCob/lower/transfer1.cob.vhd read-fail transfer1.cob.vhd:28.9-28.54: an oscillator (a delayed assignment that reads its own target), which only a simulator can run, but the design reads the signal 'd
@@ -894,6 +893,7 @@ VhdlCompliance/vhdl_2008/tb_expression_port_maps.vhd read-fail tb_expression_por
 VhdlCompliance/vhdl_2008/tb_external_names.vhd read-fail tb_external_names.vhd:20: generic 'runner_cfg' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not
 VhdlCompliance/vhdl_2008/tb_read_out_port.vhd read-fail tb_read_out_port.vhd:23: generic 'runner_cfg' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not a
 VhdlCompliance/vhdl_2008/tb_sensitivity_all.vhd read-fail tb_sensitivity_all.vhd:26: generic 'runner_cfg' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not
+VhdlCompliance/vhdl_2019/tb_011.vhd read-fail tb_011.vhd:29: call of 'gmtime' with the REAL formal 'timer': read_uhdm has no real arithmetic, and would read the value as an integer (#2313)
 VhdlCompliance/vhdl_2019/tb_075.vhd read-fail tb_075.vhd:38: 'b' is of a type holding REAL values and the design reads it: read_uhdm has no real type, and would compute with the reals as integers (#2313)
 VhdlCompliance/vhdl_2019/tb_086.vhd read-fail tb_086.vhd:5: generic 'g3' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P override does not apply to VHDL), and
 VhdlCompliance/vhdl_2019/tb_reading_function_return_value.vhd read-fail tb_reading_function_return_value.vhd:8: generic 'runner_cfg' has no default and nothing maps it (a top-level entity's generic needs a default; Surelog's -P over
