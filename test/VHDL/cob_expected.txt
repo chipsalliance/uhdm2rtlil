@@ -197,7 +197,6 @@ NvcRegressCob/regress/issue86.cob.vhd fails check_1
 NvcRegressCob/regress/issue90.cob.vhd vacuous combinational loop
 NvcRegressCob/regress/link2.cob.vhd fails check_4
 NvcRegressCob/regress/loop1.cob.vhd fails check_1 check_2 check_3 check_4 check_5
-NvcRegressCob/regress/null1.cob.vhd fails check_4
 NvcRegressCob/regress/operator4.cob.vhd fails check_1
 NvcRegressCob/regress/predef2.cob.vhd fails check_2 check_3
 NvcRegressCob/regress/protected13.cob.vhd fails check_1

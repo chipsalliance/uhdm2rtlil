@@ -891,7 +891,6 @@ NvcRegress/regress/vhpi7.vhd read-fail vhpi7.vhd:13.13-13.20: 'm(..)(..)' writes
 NvcRegress/regress/vital2.vhd read-fail vital2.vhd:24: generic 'timingcheckson' has no default and nothing maps it (a top-level entity's generic needs a default, or a value set with Surelog's -P<name>
 NvcRegress/regress/wave3.vhd read-fail wave3.vhd:81: the resolved signal 's' has 2 drivers: read_uhdm does not model the std_logic resolution of several drivers, and would keep one of them (#2211)
 NvcRegressCob/regress/array17.cob.vhd read-fail array17.cob.vhd:37.5-51.14: the for loop over 'byte_idx' in function 'convert_slv_to_byte_array' has a bound read_uhdm cannot unroll (a run-time value wider tha
-NvcRegressCob/regress/array6.cob.vhd read-fail array6.cob.vhd:35.9-35.16: 'v(..)(..)' selects an element of an element of a VHDL array of arrays, which is not supported yet (#2320)
 NvcRegressCob/regress/attr18.cob.vhd read-fail attr18.cob.vhd:25.17-25.24: 'image of a value known only at run time (a string whose length depends on the value) is simulation-only state, but the design reads
 NvcRegressCob/regress/bitstr1.cob.vhd read-fail bitstr1.cob.vhd:39.17-39.51: a comparison reads the std_ulogic literal 'L': read_uhdm's 1-bit encoding of std_ulogic reads L and H as 0 and 1, so the comparison
 NvcRegressCob/regress/case8.cob.vhd read-fail case8.cob.vhd:45.18-45.52: a case choice with the std_ulogic metavalue 'L', on 'b', which may hold 'U', cannot be represented in read_uhdm's 1-bit encoding of s
@@ -960,7 +959,6 @@ NvcRegressCob/regress/issue881.cob.vhd read-fail issue881.cob.vhd:74: port 'ar' 
 NvcRegressCob/regress/issue887.cob.vhd read-fail issue887.cob.vhd:33: call of 'calcpercentcov' returns a REAL: read_uhdm has no real arithmetic, and would read the value as an integer (#2313)
 NvcRegressCob/regress/issue903.cob.vhd read-fail issue903.cob.vhd:26: call of 'compare' with the REAL formal 'expected': read_uhdm has no real arithmetic, and would read the value as an integer (#2313)
 NvcRegressCob/regress/issue983.cob.vhd read-fail issue983.cob.vhd:6: generic 'a' has no default and nothing maps it (a top-level entity's generic needs a default, or a value set with Surelog's -P<name>=<value>
-NvcRegressCob/regress/null3.cob.vhd read-fail null3.cob.vhd:23.9-23.37: a string slice write from a nested call in an inlined function is not modelled, and the design reads it (#2435)
 NvcRegressCob/regress/open1.cob.vhd read-fail open1.cob.vhd:9: the resolved signal 'x' has 2 drivers: read_uhdm does not model the std_logic resolution of several drivers, and would keep one of them (#2211)
 NvcRegressCob/regress/predef4.cob.vhd read-fail predef4.cob.vhd:33.17-33.27: a call of 'minimum' to which no subprogram body is bound (read_uhdm finds none): its value is not known, and the design reads it (#
 NvcRegressCob/regress/predef6.cob.vhd read-fail predef6.cob.vhd:6: port 'r' connects 'r', of a type holding REAL values: read_uhdm has no real type, and would carry the reals as integers (#2313)
@@ -1053,7 +1051,6 @@ NvcUnitCob/simp/cfold.cob.vhd read-fail cfold.cob.vhd:59: the resolved signal 'x
 NvcUnitCob/simp/proc.cob.vhd read-fail proc.cob.vhd:25: the resolved signal 'x' has 2 drivers: read_uhdm does not model the std_logic resolution of several drivers, and would keep one of them (#2211)
 NvcUnitCob/simp/simpif1.cob.vhd read-fail simpif1.cob.vhd:28: the resolved signal 's' has 3 drivers: read_uhdm does not model the std_logic resolution of several drivers, and would keep one of them (#22
 NvcUnitCob/simp/synth1.cob.vhd read-fail synth1.cob.vhd:46: the resolved signal 'y' has 9 drivers: read_uhdm does not model the std_logic resolution of several drivers, and would keep one of them (#221
-Vhdl2019Cob/lrm/lrm_element_class_generic.cob.vhd read-fail lrm_element_class_generic.cob.vhd:52.9-54.18: the for loop over 'i' in function 'sum_s' has a bound read_uhdm cannot unroll (a run-time value wider than 8 bits,
 Vhdl2019Cob/nvc/attr18.cob.vhd read-fail attr18.cob.vhd:30.20-30.27: 'image of a value known only at run time (a string whose length depends on the value) is simulation-only state, but the design reads
 Vhdl2019Cob/nvc/gensub5.cob.vhd read-fail gensub5.cob.vhd:42.14-42.26: 'length of a call whose result length is known only at run time is simulation-only state, but the design reads the value it compute
 Vhdl2019Cob/nvc/image2.cob.vhd read-fail image2.cob.vhd:61.20-61.32: 'image of a value known only at run time (a string whose length depends on the value) is simulation-only state, but the design reads
