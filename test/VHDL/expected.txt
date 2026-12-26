@@ -256,6 +256,7 @@ GhdlGnaCob/gna/issue2666/ent2.cob.vhdl read-fail ent2.cob.vhdl:16: the value of 
 GhdlGnaCob/gna/issue2691/synchro_tb.cob.vhdl read-fail synchro.vhdl:26: generic 'g_init_value' has no default and nothing maps it (a top-level entity's generic needs a default, or a value set with Surelog's -P<name>
 GhdlGnaCob/gna/issue2720/timer.cob.vhdl read-fail timer.cob.vhdl:9: generic 'clockfrequency' has no default and nothing maps it (a top-level entity's generic needs a default, or a value set with Surelog's -P<na
 GhdlGnaCob/gna/issue2727/tb_bug.cob.vhdl read-fail tb_bug.cob.vhdl:17: 'value' is of a type holding REAL values and the design reads it: read_uhdm has no real type, and would compute with the reals as integers (
+GhdlGnaCob/gna/issue2851/circuit.cob.vhdl read-fail circuit.cob.vhdl:25.14-25.23: a call of '+' to which no subprogram body is bound (read_uhdm finds none): its value is not known, and the design reads it (#2323)
 GhdlGnaCob/gna/issue2875/ent.cob.vhdl read-fail ent.cob.vhdl:11.1-23.36: module 'multiply_karatsuba_step' instantiates itself (cell 'karatsuba_g.multiply_karatsuba_step_high_inst'): the generics of a recursiv
 GhdlGnaCob/gna/issue293/repro.cob.vhdl read-fail repro.cob.vhdl:22: call of IEEE float_pkg '=' on operands the reader does not model by name; its package body is not inlined
 GhdlGnaCob/gna/issue3123/t18_Timer.cob.vhdl read-fail t18_Timer.cob.vhdl:9: generic 'clockfrequency' has no default and nothing maps it (a top-level entity's generic needs a default, or a value set with Surelog's -
@@ -998,6 +999,7 @@ NvcUnit/lower/issue1425.vhd read-fail issue1425.vhd:96: the resolved signal 'tes
 NvcUnit/lower/transfer1.vhd read-fail transfer1.vhd:18: the resolved signal 'd' has 2 drivers: read_uhdm does not model the std_logic resolution of several drivers, and would keep one of them (#2211
 NvcUnit/lower/trigger1.vhd read-fail trigger1.vhd:25: the resolved signal 'x' has 2 drivers: read_uhdm does not model the std_logic resolution of several drivers, and would keep one of them (#2211)
 NvcUnit/parse/conc.vhd read-fail conc.vhd:12: the resolved signal 'x' has 3 drivers: read_uhdm does not model the std_logic resolution of several drivers, and would keep one of them (#2211)
+NvcUnit/parse/explicit.vhd read-fail explicit.vhd:25.16-25.22: a call of '<=' to which no subprogram body is bound (read_uhdm finds none): its value is not known, and the design reads it (#2323)
 NvcUnit/parse/issue1174.vhd read-fail issue1174.vhd:18: generic 'g_test_1' has no default and nothing maps it (a top-level entity's generic needs a default, or a value set with Surelog's -P<name>=<v
 NvcUnit/parse/issue568.vhd read-fail issue568.vhd:8: generic 'x' has no default and nothing maps it (a top-level entity's generic needs a default, or a value set with Surelog's -P<name>=<value>), a
 NvcUnit/parse/issue837.vhd read-fail issue837.vhd:2: generic 'g' has no default and nothing maps it (a top-level entity's generic needs a default, or a value set with Surelog's -P<name>=<value>), a
@@ -1011,6 +1013,7 @@ NvcUnit/perf/dyn_agg.vhd read-fail UHDM: Exception in process import: process to
 NvcUnit/perf/grind.vhd read-fail math_real-body.vhdl:439.15-439.22: the conversion to REAL at line 439 is not a value read_uhdm computes exactly at compile time, and the design reads what it co
 NvcUnit/sem/altera1.vhd read-fail altera1.vhd:2: generic 'g' has no default and nothing maps it (a top-level entity's generic needs a default, or a value set with Surelog's -P<name>=<value>), an
 NvcUnit/sem/genpack5.vhd read-fail genpack5.vhd:27: port 'x' connects 'x', of a type holding REAL values: read_uhdm has no real type, and would carry the reals as integers (#2313)
+NvcUnit/sem/issue377.vhd read-fail issue377.vhd:29.12-29.17: a call of '=' to which no subprogram body is bound (read_uhdm finds none): its value is not known, and the design reads it (#2323)
 NvcUnit/sem/issue407.vhd read-fail issue407.vhd:28: the resolved signal 'buf_ce' has 2 drivers: read_uhdm does not model the std_logic resolution of several drivers, and would keep one of them (#
 NvcUnit/sem/linkage.vhd read-fail linkage.vhd:1.1-3.12: module 'e' instantiates itself (cell 'sub'): the generics of a recursive instantiation are not derived per level, which read_uhdm does not
 NvcUnit/sem/murax.vhd read-fail murax.vhd:158.25-158.45: a call of 'pkg_tostdlogic' to which no subprogram body is bound (read_uhdm finds none): its value is not known, and the design reads it

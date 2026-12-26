@@ -4681,6 +4681,36 @@ static bool vhdl_call_fits(const UHDM::tf_call* fc, const UHDM::task_func* f) {
     return true;
 }
 
+// An UNBOUND VHDL call whose name the enclosing scopes do declare, as
+// functions none of which the call fits (#2323).  Since Surelog #4906 a call
+// that fits no overload's arity is left unbound instead of being bound to the
+// first same-named one, so the misfit is no longer seen on a binding; it is
+// recognised here.  `width`, when given, receives the return width of the one
+// same-named function if there is exactly one (0 otherwise).
+static bool vhdl_unbound_named_misfit(const UHDM::func_call* fc, const UHDM::function** only = nullptr) {
+    if (only) *only = nullptr;
+    if (!fc || fc->Function() || !fc->VpiParent()) return false;
+    const std::string name(fc->VpiName());
+    int same = 0;
+    const UHDM::function* last = nullptr;
+    for (const UHDM::any* p = fc->VpiParent(); p; p = p->VpiParent()) {
+        const UHDM::VectorOftask_func* tfs = nullptr;
+        if (auto pk = dynamic_cast<const UHDM::package*>(p)) tfs = pk->Task_funcs();
+        else if (auto in = dynamic_cast<const UHDM::instance*>(p)) tfs = in->Task_funcs();
+        else if (auto gs = dynamic_cast<const UHDM::gen_scope*>(p)) tfs = gs->Task_funcs();
+        if (!tfs) continue;
+        for (auto tf : *tfs) {
+            auto f = dynamic_cast<const UHDM::function*>(tf);
+            if (!f || std::string(f->VpiName()) != name) continue;
+            if (vhdl_call_fits(fc, f)) return false;   // one fits: not a misfit
+            same++;
+            last = f;
+        }
+    }
+    if (only && same == 1) *only = last;
+    return same > 0;
+}
+
 RTLIL::SigSpec UhdmImporter::import_expression(const expr* uhdm_expr, const std::map<std::string, RTLIL::SigSpec>* input_mapping) {
     if (!uhdm_expr)
         return RTLIL::SigSpec();
@@ -9973,6 +10003,19 @@ RTLIL::SigSpec UhdmImporter::import_expression(const expr* uhdm_expr, const std:
                 //    reading it is a sink too (it would check nothing).
                 // Outside a module (a package constant) the old path stays: the
                 // constant is "not constant" and reads as X.
+                // Since Surelog #4906 a VHDL call is bound to a subprogram
+                // DECLARATION that has no body: std.env's (`gmtime` to
+                // std@env.gmtime) and a package's whose package body is not
+                // in the design (NvcUnit murax's pkg_toStdLogic).  Folded or
+                // inlined, that body-less "function" read as a value (year =
+                // 0 again, silently); it is the same call as an unbound one,
+                // refused below.  IEEE's are known by name elsewhere.
+                if (func_def && module && is_vhdl_source(fc) && !func_def->Stmt() &&
+                    !is_ieee_subprogram(func_def)) {
+                    uhdm_trace("UHDM: %s is bound to a declaration with no body: unbound\n",
+                               func_name.c_str());
+                    func_def = nullptr;
+                }
                 if (!func_def && is_vhdl_source(fc) && module) {
                     static const std::set<std::string> std_env_no_body = {
                         "resolution_limit", "localtime", "gmtime", "epoch", "getenv", "vhdl_version",
@@ -10007,6 +10050,16 @@ RTLIL::SigSpec UhdmImporter::import_expression(const expr* uhdm_expr, const std:
                                                            "' (its value is the simulator's file state, at run time)",
                                                     fc, "#2323");
                     if (vhdl_bit_drivers_def_) vhdl_unbound_def_modules_.insert(module->name);
+                    if (!vhdl_misfit && !fc->Function()) {
+                        const function* only = nullptr;
+                        if (vhdl_unbound_named_misfit(fc, &only)) {
+                            vhdl_misfit = true;
+                            if (w == 4096 && only && only->Return()) {
+                                int ow = get_width(only->Return(), current_scope ? current_scope : current_instance);
+                                if (ow > 0) w = ow;
+                            }
+                        }
+                    }
                     if (vhdl_misfit)
                         return sim_only_placeholder(w, "a call of '" + func_name + "' whose actuals fit the formals "
                                                        "of no subprogram of that name: its value is not known",
@@ -13357,6 +13410,7 @@ void UhdmImporter::refuse_vhdl_real_call(const UHDM::func_call* fc) {
     // A binding the call cannot fit is none: the call is refused as unbound
     // (#2323), whatever its actuals.
     if (f && !vhdl_call_fits(fc, f)) return;
+    if (!f && vhdl_unbound_named_misfit(fc)) return;
     auto is_real = [](const UHDM::ref_typespec* rt) {
         const UHDM::typespec* ts = rt ? rt->Actual_typespec() : nullptr;
         return ts && (ts->UhdmType() == uhdmreal_typespec || ts->UhdmType() == uhdmshort_real_typespec);
