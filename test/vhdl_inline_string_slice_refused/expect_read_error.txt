@@ -1,1 +1,0 @@
-a string slice write from a nested call in an inlined function is not modelled, and the design reads it \(#2435\)

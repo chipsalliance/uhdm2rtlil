@@ -11913,8 +11913,13 @@ void UhdmImporter::import_initial_comb(const process_stmt* uhdm_process, RTLIL::
             // A temp ANOTHER process already drives is not this one's: two
             // processes with a variable of one name (a run-once VHDL process
             // lowered here beside a combinational one, #2320) both drove
-            // `$0\ok`.  Bump the name, as import_always_comb does.
+            // `$0\ok`.  Bump the name, as import_always_comb does.  (VHDL
+            // only for now: an SV signal two `initial` blocks write by
+            // halves keeps its shared temp, as checkrtl's expected report
+            // of StreamOpInitialAlways records it.)
+            const bool vhdl_proc = uhdm_process && is_vhdl_source(uhdm_process);
             auto held_by_other_process = [&](RTLIL::Wire* w) {
+                if (!vhdl_proc) return false;
                 for (const auto& pr : module->processes) {
                     if (pr.second == yosys_proc) continue;
                     for (const auto& act : pr.second->root_case.actions)
