@@ -4960,14 +4960,16 @@ RTLIL::SigSpec UhdmImporter::import_expression(const expr* uhdm_expr, const std:
                     // Two indices on a one-dimensional array SIGNAL are read
                     // below as element j of row i, constant or dynamic.
                     // ... and on a one-dimensional array VARIABLE, whose row
-                    // type is its own array type's element -- when the
-                    // variable has no initial value and nothing but
-                    // `v(i)(j) := ...` writes it.  Its value is then built
-                    // element by element; a whole or row write may be an
-                    // aggregate whose rows are filled wrongly (`(others =>
-                    // (1, 2))`) and stays refused.
+                    // type is its own array type's element -- when what
+                    // writes it is an element (`v(i)(j) := ...`), a row
+                    // (`v(2) := (55, 666)`, `v(i) := (others => 9)`), a slice
+                    // (`v(2 to 3) := ...`) or the whole variable, each kept
+                    // in the variable's layout, its lowest index at the LSB
+                    // at both levels (NvcRegress array6, #2320).  A write
+                    // through a call, a record path or a concatenation stays
+                    // refused.
                     auto var_elem_writes_only = [&](const array_var* av) -> bool {
-                        if (!av || av->Expr()) return false;
+                        if (!av) return false;
                         const std::string vn(av->VpiName());
                         bool ok = true;
                         std::function<void(const any*, int)> walk = [&](const any* st, int depth) {
@@ -4988,19 +4990,14 @@ RTLIL::SigSpec UhdmImporter::import_expression(const expr* uhdm_expr, const std:
                                         ok = false;   // not followed here
                                         return;
                                     }
-                                    // A whole write by one `others` choice
-                                    // (`a := (others => (1, 2, 3, 4))`): every
-                                    // row the same value, laid out as an
-                                    // element write would (#2411; nvc array2).
-                                    if (std::string(l->VpiName()) == vn) {
-                                        auto agg = dynamic_cast<const operation*>(a->Rhs());
-                                        const tagged_pattern* tp =
-                                            (agg && agg->VpiOpType() == vpiAssignmentPatternOp && agg->Operands() &&
-                                             agg->Operands()->size() == 1)
-                                                ? dynamic_cast<const tagged_pattern*>((*agg->Operands())[0]) : nullptr;
-                                        if (!(tp && tp->Typespec() && tp->Typespec()->VpiName() == "default"))
-                                            ok = false;
-                                    }
+                                    // A whole, row or slice write -- not of a
+                                    // call's result, whose layout is not
+                                    // followed here.
+                                    if (std::string(l->VpiName()) == vn &&
+                                        ((l->UhdmType() != uhdmref_obj && l->UhdmType() != uhdmbit_select &&
+                                          l->UhdmType() != uhdmpart_select) ||
+                                         (a->Rhs() && a->Rhs()->UhdmType() == uhdmfunc_call)))
+                                        ok = false;
                                     return;
                                 }
                                 case uhdmbegin: {
@@ -14030,6 +14027,119 @@ RTLIL::SigSpec UhdmImporter::import_operation(const operation* uhdm_op, const UH
         if (vhdl_array_ordering(uhdm_op, input_mapping, lex)) return lex;
         if (vhdl_bit_vector_ordering(uhdm_op, input_mapping, lex)) return lex;
     }
+    // `v = ((1, 2), (3, 4))` / `v(2 to 3) /= ((55, 666), (5, 6))` with `v` a
+    // VHDL ARRAY OF ARRAYS (`int_vec2(1 to 3)(1 to 2)`, #2320): the object
+    // keeps its lowest index at the LSB at both levels, and a nested
+    // positional aggregate imports as concatenations (the rows reversed, each
+    // row's left element at its MSB): `v = a` held but every comparison with
+    // an aggregate was false.  Lay the aggregate out as the object is.  A
+    // slice of an array SIGNAL or CONSTANT of this shape is refused in
+    // import_part_select, so only a variable's slice reaches here.
+    if ((op_type == vpiEqOp || op_type == vpiNeqOp) && is_vhdl_source(uhdm_op) && uhdm_op->Operands() &&
+        uhdm_op->Operands()->size() == 2) {
+        auto& ops = *uhdm_op->Operands();
+        for (int side = 0; side < 2; side++) {
+            auto agg = dynamic_cast<const UHDM::operation*>(ops[side]);
+            const UHDM::any* other = ops[1 - side];
+            if (!agg || agg->VpiOpType() != vpiAssignmentPatternOp || !agg->Operands() || agg->Operands()->empty())
+                continue;
+            bool nested = true;
+            for (auto o : *agg->Operands()) {
+                auto io = dynamic_cast<const UHDM::operation*>(o);
+                if (!io || io->VpiOpType() != vpiAssignmentPatternOp || !io->Operands()) { nested = false; break; }
+                for (auto x : *io->Operands())
+                    if (!x || x->UhdmType() == uhdmtagged_pattern ||
+                        (x->UhdmType() == uhdmoperation &&
+                         any_cast<const UHDM::operation*>(x)->VpiOpType() == vpiAssignmentPatternOp)) {
+                        nested = false;
+                        break;
+                    }
+                if (!nested) break;
+            }
+            if (!nested) continue;
+            // The other side's object and the outer range it is seen through.
+            const UHDM::any* obj = nullptr;
+            const UHDM::part_select* slice = nullptr;
+            if (auto r = dynamic_cast<const UHDM::ref_obj*>(other); r && r->UhdmType() == uhdmref_obj)
+                obj = r->Actual_group();
+            else if (auto ps = dynamic_cast<const UHDM::part_select*>(other)) {
+                slice = ps;
+                obj = ps->Actual_group();
+            }
+            // The outer range and the row type: an array SIGNAL carries them
+            // as its ranges and its nets' type.
+            const UHDM::VectorOfrange* orgs = nullptr;
+            const UHDM::array_typespec* iat = nullptr;
+            auto arr_of = [](const UHDM::ref_typespec* rt) {
+                return rt ? dynamic_cast<const UHDM::array_typespec*>(rt->Actual_typespec()) : nullptr;
+            };
+            const UHDM::array_typespec* oat = nullptr;
+            if (auto av = dynamic_cast<const UHDM::array_var*>(obj)) oat = arr_of(av->Typespec());
+            else if (auto pm = dynamic_cast<const UHDM::parameter*>(obj); pm && !slice) oat = arr_of(pm->Typespec());
+            else if (auto an = dynamic_cast<const UHDM::array_net*>(obj); an && !slice && an->Ranges() &&
+                     an->Ranges()->size() == 1 && an->Nets() && !an->Nets()->empty()) {
+                orgs = an->Ranges();
+                iat = arr_of((*an->Nets())[0]->Typespec());
+            }
+            if (oat) {
+                orgs = oat->Ranges();
+                iat = oat->Elem_typespec() ? dynamic_cast<const UHDM::array_typespec*>(
+                                                 oat->Elem_typespec()->Actual_typespec())
+                                           : nullptr;
+            }
+            if (!orgs || orgs->size() != 1 || !iat || !iat->Ranges() || iat->Ranges()->size() != 1 ||
+                !iat->Elem_typespec() || !iat->Elem_typespec()->Actual_typespec())
+                break;
+            auto fold = [&](const UHDM::expr* e, int& v) {
+                if (!e) return false;
+                bool sf = force_const_fold;
+                force_const_fold = true;
+                RTLIL::SigSpec x = import_expression(e);
+                force_const_fold = sf;
+                if (!x.is_fully_const() || !x.is_fully_def() || x.empty()) return false;
+                v = x.as_const().as_int(true);
+                return true;
+            };
+            int ol = 0, orr = 0, il = 0, ir = 0;
+            if (!fold((*orgs)[0]->Left_expr(), ol) || !fold((*orgs)[0]->Right_expr(), orr) ||
+                !fold((*iat->Ranges())[0]->Left_expr(), il) || !fold((*iat->Ranges())[0]->Right_expr(), ir))
+                break;
+            bool oasc = (*orgs)[0]->VhpiIsUpP() || ol < orr;
+            if (slice) {
+                // A slice keeps its base's direction.
+                if (!fold(slice->Left_range(), ol) || !fold(slice->Right_range(), orr)) break;
+            }
+            const bool iasc = (*iat->Ranges())[0]->VhpiIsUpP() || il < ir;
+            const int n = std::abs(ol - orr) + 1, m = std::abs(il - ir) + 1;
+            const int ew = get_width_from_typespec(iat->Elem_typespec()->Actual_typespec(), current_instance);
+            if (ew <= 0 || (int)agg->Operands()->size() != n) break;
+            bool shape = true;
+            for (auto o : *agg->Operands())
+                if ((int)any_cast<const UHDM::operation*>(o)->Operands()->size() != m) shape = false;
+            if (!shape) break;
+            RTLIL::SigSpec val = import_expression(any_cast<const UHDM::expr*>(other), input_mapping);
+            if (val.size() != n * m * ew) break;
+            std::vector<RTLIL::SigSpec> leaf(n * m);
+            int saved_ctx = expression_context_width;
+            expression_context_width = ew;
+            for (int k = 0; k < n; k++) {
+                auto row = any_cast<const UHDM::operation*>((*agg->Operands())[k]);
+                const int op = oasc ? k : n - 1 - k;   // position from the lowest index
+                for (int j = 0; j < m; j++) {
+                    auto x = any_cast<const UHDM::expr*>((*row->Operands())[j]);
+                    RTLIL::SigSpec v = import_expression(x, input_mapping);
+                    if (v.size() < ew) v.extend_u0(ew, vhdl_signed_elem(row, x, v));
+                    else if (v.size() > ew) v = v.extract(0, ew);
+                    const int ip = iasc ? j : m - 1 - j;
+                    leaf[op * m + ip] = v;
+                }
+            }
+            expression_context_width = saved_ctx;
+            RTLIL::SigSpec lay;   // LSB first
+            for (auto& v : leaf) lay.append(v);
+            return op_type == vpiEqOp ? module->Eq(NEW_ID, lay, val) : module->Ne(NEW_ID, lay, val);
+        }
+    }
     // `f3 = (true, false, false)` with f3 a design function returning a
     // variable of a user array type, or a conversion to such a type: the
     // value is laid out as an unpacked array (its lowest index at the LSB),
@@ -14784,7 +14894,19 @@ RTLIL::SigSpec UhdmImporter::import_operation(const operation* uhdm_op, const UH
                     if (!lrt)
                         if (auto av = dynamic_cast<const UHDM::array_var*>(par); av && av->Expr() == uhdm_op)
                             lrt = av->Typespec();
-                    if (auto vat = lrt ? dynamic_cast<const UHDM::array_typespec*>(lrt->Actual_typespec()) : nullptr)
+                    // A ROW of an array-of-arrays variable (`x(2) := (others
+                    // => 9)`, `x : int_vec2(1 to 3)(1 to 2)`, #2320): the
+                    // row's elements are its row type's element.
+                    const UHDM::array_typespec* row_at = nullptr;
+                    if (!lrt)
+                        if (auto bs = dynamic_cast<const UHDM::bit_select*>(lhs))
+                            if (auto bav = dynamic_cast<const UHDM::array_var*>(bs->Actual_group());
+                                bav && bav->Typespec())
+                                if (auto oat = dynamic_cast<const UHDM::array_typespec*>(bav->Typespec()->Actual_typespec());
+                                    oat && oat->Elem_typespec())
+                                    row_at = dynamic_cast<const UHDM::array_typespec*>(oat->Elem_typespec()->Actual_typespec());
+                    if (auto vat = row_at ? row_at
+                                          : lrt ? dynamic_cast<const UHDM::array_typespec*>(lrt->Actual_typespec()) : nullptr)
                         if (vat->Elem_typespec() && vat->Elem_typespec()->Actual_typespec()) {
                             int w = get_width_from_typespec(vat->Elem_typespec()->Actual_typespec(), inst);
                             if (w > 1 && tw % w == 0) { ew = w; fill_elem_ts = vat->Elem_typespec()->Actual_typespec(); }
@@ -21244,6 +21366,19 @@ RTLIL::SigSpec UhdmImporter::import_part_select(const part_select* uhdm_part, co
     }
     
     // Get the parent object - this should contain the base signal
+    // A slice of a VHDL array-of-arrays CONSTANT (`a(2 to 3)` of
+    // `int_vec2(1 to 3)(1 to 2)`, #2320): the paths below cut it in the
+    // constant's folded layout and swapped the elements of each row.
+    // Refused; a VARIABLE's slice is cut in rows (vhdl_array_var_slice).
+    if (is_vhdl_source(uhdm_part) && uhdm_part->Actual_group())
+        if (auto pm = dynamic_cast<const UHDM::parameter*>(uhdm_part->Actual_group()); pm && pm->Typespec())
+            if (auto sat = dynamic_cast<const UHDM::array_typespec*>(pm->Typespec()->Actual_typespec());
+                sat && sat->Elem_typespec() &&
+                dynamic_cast<const UHDM::array_typespec*>(sat->Elem_typespec()->Actual_typespec()))
+                log_error("%s: the slice '%s(.. to ..)' of a VHDL array-of-arrays constant is not supported "
+                          "yet (#2320)\n",
+                          get_src_attribute(uhdm_part).c_str(), std::string(uhdm_part->VpiName()).c_str());
+
     const any* parent = uhdm_part->VpiParent();
     if (!parent) {
         log_warning("Part select has no parent\n");
@@ -21550,6 +21685,15 @@ RTLIL::SigSpec UhdmImporter::import_part_select(const part_select* uhdm_part, co
                 RTLIL::SigSpec sp;
                 if (scope_param_slice(uhdm_part, input_mapping, sp)) return sp;
                 std::string gen_scope = get_current_gen_scope();
+                // A VHDL array SIGNAL or VARIABLE with no wire (`signal b :
+                // int_vec2(1 to 3)(1 to 2) := ...` that nothing drives,
+                // #2320): the empty slice read 0.
+                if (is_vhdl_source(uhdm_part) && uhdm_part->Actual_group() &&
+                    (uhdm_part->Actual_group()->UhdmType() == uhdmarray_net ||
+                     uhdm_part->Actual_group()->UhdmType() == uhdmarray_var))
+                    log_error("%s: the slice of '%s' cannot be read: its array has no wire, which is not supported "
+                              "yet (#2320)\n",
+                              get_src_attribute(uhdm_part).c_str(), base_signal_name.c_str());
                 log_warning("Base signal '%s' not found in module or generate scope %s\n",
                     base_signal_name.c_str(), gen_scope.c_str());
                 return RTLIL::SigSpec();
@@ -21557,6 +21701,12 @@ RTLIL::SigSpec UhdmImporter::import_part_select(const part_select* uhdm_part, co
                 RTLIL::SigSpec sp;
                 if (scope_param_slice(uhdm_part, input_mapping, sp)) return sp;
                 std::string gen_scope = get_current_gen_scope();
+                if (is_vhdl_source(uhdm_part) && uhdm_part->Actual_group() &&
+                    (uhdm_part->Actual_group()->UhdmType() == uhdmarray_net ||
+                     uhdm_part->Actual_group()->UhdmType() == uhdmarray_var))
+                    log_error("%s: the slice of '%s' cannot be read: its array has no wire, which is not supported "
+                              "yet (#2320)\n",
+                              get_src_attribute(uhdm_part).c_str(), base_signal_name.c_str());
                 log_warning("Base signal '%s' not found in module or generate scope %s\n",
                     base_signal_name.c_str(), gen_scope.c_str());
                 return RTLIL::SigSpec();

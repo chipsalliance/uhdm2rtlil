@@ -1,0 +1,6 @@
+# Every check holds for every input value.
+read_uhdm slpp_all/surelog.uhdm
+hierarchy -check -top vhdl_var_array_of_arrays_writes
+proc; flatten; opt
+check -assert
+sat -verify -prove check_1 1 -prove check_2 1 -prove check_3 1 -prove check_4 1 -prove check_5 1 -prove check_6 1 -prove check_7 1 -prove check_8 1 -prove check_9 1 -prove check_10 1 -set-def-inputs

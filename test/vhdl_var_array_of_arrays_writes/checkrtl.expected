@@ -1,0 +1,21 @@
+==== checkrtl report ====
+
+Clocks: 0 domains, 0 flip-flop bits
+
+Resets: 0 asynchronous, 0 synchronous
+
+Violations: 2
+
+  unused: a signal that is driven but never read, or not connected at all
+    1. vhdl_var_array_of_arrays_writes.u [63:0]  [unused]  dut.vhd:105.18-105.19
+        wire is driven but never used (64 bits); driven by: constant in connect \u [0] = 1'1;
+        constant in connect \u [1] = 1'0; constant in connect \u [2] = 1'0 (and 61 more)
+    2. vhdl_var_array_of_arrays_writes.u [383:256]  [unused]  dut.vhd:105.18-105.19
+        wire is driven but never used (128 bits); driven by: constant in connect \u [256] = 1'1;
+        constant in connect \u [257] = 1'0; constant in connect \u [258] = 1'1 (and 125 more)
+
+Summary
+  rule           violations   waived
+  unused                  2        0
+  total                   2        0
+==== end of checkrtl report ====

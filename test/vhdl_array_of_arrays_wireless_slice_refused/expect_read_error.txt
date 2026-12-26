@@ -1,0 +1,1 @@
+the slice of 'b' cannot be read: its array has no wire, which is not supported yet \(#2320\)

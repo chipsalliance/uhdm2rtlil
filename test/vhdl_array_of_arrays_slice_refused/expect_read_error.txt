@@ -1,0 +1,1 @@
+the slice 'a\(\.\. to \.\.\)' of a VHDL array-of-arrays constant is not supported yet \(#2320\)

@@ -9242,6 +9242,15 @@ bool UhdmImporter::vhdl_process_reads_signal(const UHDM::any* body) {
             auto p = any_cast<const UHDM::part_select*>(n);
             return signal(p->Actual_group()) || rd(p->Left_range(), d + 1) || rd(p->Right_range(), d + 1);
         }
+        // `v(1)(2)` (an element of an element of an array of arrays, #2320):
+        // the variable and its indices.  Counted as a read by the default,
+        // a process reading only its own array-of-arrays variable lost its
+        // run-once lowering and read the variable's final value before its
+        // first write.
+        case UHDM::uhdmvar_select: {
+            auto v = any_cast<const UHDM::var_select*>(n);
+            return signal(v->Actual_group()) || all(v->Exprs());
+        }
         case UHDM::uhdmoperation:
             return all(any_cast<const UHDM::operation*>(n)->Operands());
         case UHDM::uhdmtagged_pattern:
@@ -9258,6 +9267,8 @@ bool UhdmImporter::vhdl_process_reads_signal(const UHDM::any* body) {
             if (auto b = dynamic_cast<const UHDM::bit_select*>(l)) lr = rd(b->VpiIndex(), d + 1);
             else if (auto p = dynamic_cast<const UHDM::part_select*>(l))
                 lr = rd(p->Left_range(), d + 1) || rd(p->Right_range(), d + 1);
+            else if (auto v = dynamic_cast<const UHDM::var_select*>(l))
+                lr = all(v->Exprs());
             else if (l && l->UhdmType() != UHDM::uhdmref_obj) lr = true;
             return lr || rd(a->Rhs(), d + 1);
         }
@@ -11899,9 +11910,25 @@ void UhdmImporter::import_initial_comb(const process_stmt* uhdm_process, RTLIL::
                 // The temp holds the whole signal: size it from its wire.
                 tmp_width = bw->width;
             }
-            if (module->wire(temp_name)) {
+            // A temp ANOTHER process already drives is not this one's: two
+            // processes with a variable of one name (a run-once VHDL process
+            // lowered here beside a combinational one, #2320) both drove
+            // `$0\ok`.  Bump the name, as import_always_comb does.
+            auto held_by_other_process = [&](RTLIL::Wire* w) {
+                for (const auto& pr : module->processes) {
+                    if (pr.second == yosys_proc) continue;
+                    for (const auto& act : pr.second->root_case.actions)
+                        for (const auto& ch : act.first.chunks())
+                            if (ch.wire == w) return true;
+                }
+                return false;
+            };
+            temp_wire = module->wire(temp_name);
+            for (int dup = 0; temp_wire && held_by_other_process(temp_wire);) {
+                temp_name = "$" + std::to_string(++dup) + "\\" + sig.name;
                 temp_wire = module->wire(temp_name);
-            } else {
+            }
+            if (!temp_wire) {
                 temp_wire = module->addWire(temp_name, tmp_width);
                 if (uhdm_process) {
                     add_src_attribute(temp_wire->attributes, uhdm_process);
@@ -27704,6 +27731,26 @@ void UhdmImporter::import_assignment_comb(const assignment* uhdm_assign, RTLIL::
             }
         }
     }
+
+    // A row of a VHDL array-of-arrays VARIABLE (`v(2) := (55, 666)`, #2320):
+    // the element write `v(1)(2) := 99` keeps the variable's in-flight
+    // value, and so must this one.  Unrecorded, a later `v(2)(2)` read the
+    // value from before the row write.
+    if (!in_always_ff_body_mode && !in_always_ff_context && is_vhdl_source(uhdm_assign) && !lhs.empty() &&
+        uhdm_assign->Lhs() && uhdm_assign->Lhs()->UhdmType() == uhdmbit_select)
+        if (auto lav = dynamic_cast<const UHDM::array_var*>(
+                any_cast<const UHDM::bit_select*>(uhdm_assign->Lhs())->Actual_group());
+            lav && lav->Typespec())
+            if (auto lat = dynamic_cast<const UHDM::array_typespec*>(lav->Typespec()->Actual_typespec());
+                lat && lat->Elem_typespec() &&
+                dynamic_cast<const UHDM::array_typespec*>(lat->Elem_typespec()->Actual_typespec()) &&
+                lhs.chunks().size() == 1 && lhs.chunks().begin()->wire) {
+                RTLIL::SigSpec mapped = map_to_temp_wire(lhs);
+                remove_target_from_switches(&proc->root_case, mapped);
+                proc->root_case.actions.push_back(RTLIL::SigSig(mapped, rhs));
+                record_comb_partial_write(lhs, rhs);
+                return;
+            }
 
     // If no temp wire handling needed, use original LHS
     proc->root_case.actions.push_back(RTLIL::SigSig(lhs, rhs));
