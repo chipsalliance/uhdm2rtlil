@@ -9205,6 +9205,20 @@ bool UhdmImporter::vhdl_process_has_real_local(const UHDM::any* body) {
 // impure function may read a signal the body does not name) and any node
 // kind not listed here count as reads.  An assignment's own target is not a
 // read, but the indices of a selected target are.
+// A VHDL array VARIABLE whose element is itself an array (`variable v :
+// int_vec2(1 to 3)(1 to 2)`), one dimension at each level.
+static bool vhdl_array_of_arrays_var(const UHDM::any* o) {
+    auto av = dynamic_cast<const UHDM::array_var*>(o);
+    if (!av || !av->Typespec() || (av->Ranges() && av->Ranges()->size() > 1)) return false;
+    auto at = dynamic_cast<const UHDM::array_typespec*>(av->Typespec()->Actual_typespec());
+    if (!at || (at->Ranges() && at->Ranges()->size() > 1) || !at->Elem_typespec()) return false;
+    auto it = dynamic_cast<const UHDM::array_typespec*>(at->Elem_typespec()->Actual_typespec());
+    // (two levels only: `V1(1)(2)(1)...` ten deep is not read back either,
+    // Vests tc1032)
+    return it && !(it->Elem_typespec() &&
+                   dynamic_cast<const UHDM::array_typespec*>(it->Elem_typespec()->Actual_typespec()));
+}
+
 bool UhdmImporter::vhdl_process_reads_signal(const UHDM::any* body) {
     std::function<bool(const UHDM::any*, int)> rd = [&](const UHDM::any* n, int d) -> bool {
         if (!n) return false;
@@ -9247,8 +9261,13 @@ bool UhdmImporter::vhdl_process_reads_signal(const UHDM::any* body) {
         // a process reading only its own array-of-arrays variable lost its
         // run-once lowering and read the variable's final value before its
         // first write.
+        // (Not on any other array VARIABLE: `k(1, 8)` of a two-dimensional
+        // one, or ten levels deep, still counts, as its run-once lowering
+        // does not read it back -- Vests tc333, tc1032.)
         case UHDM::uhdmvar_select: {
             auto v = any_cast<const UHDM::var_select*>(n);
+            if (dynamic_cast<const UHDM::array_var*>(v->Actual_group()) && !vhdl_array_of_arrays_var(v->Actual_group()))
+                return true;
             return signal(v->Actual_group()) || all(v->Exprs());
         }
         case UHDM::uhdmoperation:
@@ -9268,7 +9287,8 @@ bool UhdmImporter::vhdl_process_reads_signal(const UHDM::any* body) {
             else if (auto p = dynamic_cast<const UHDM::part_select*>(l))
                 lr = rd(p->Left_range(), d + 1) || rd(p->Right_range(), d + 1);
             else if (auto v = dynamic_cast<const UHDM::var_select*>(l))
-                lr = all(v->Exprs());
+                lr = (dynamic_cast<const UHDM::array_var*>(v->Actual_group()) &&
+                      !vhdl_array_of_arrays_var(v->Actual_group())) || all(v->Exprs());
             else if (l && l->UhdmType() != UHDM::uhdmref_obj) lr = true;
             return lr || rd(a->Rhs(), d + 1);
         }

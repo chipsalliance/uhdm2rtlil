@@ -3191,6 +3191,7 @@ struct UhdmImporter {
                                          const std::map<std::string, RTLIL::SigSpec>* input_mapping,
                                          RTLIL::SigSpec& out);
     bool scope_param_value(const UHDM::parameter* p, RTLIL::SigSpec& val, int& left, int& right, int& ew);
+    bool vhdl_wireless_array_of_arrays_signal(const UHDM::part_select* ps);
     bool scope_param_slice(const UHDM::part_select* ps, const std::map<std::string, RTLIL::SigSpec>* input_mapping,
                            RTLIL::SigSpec& out);
     void retype_source_blackbox_cell(RTLIL::Cell* cell, const UHDM::module_inst* inst,

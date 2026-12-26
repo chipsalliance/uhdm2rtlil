@@ -21412,10 +21412,35 @@ RTLIL::SigSpec UhdmImporter::import_part_select(const part_select* uhdm_part, co
         if (auto pm = dynamic_cast<const UHDM::parameter*>(uhdm_part->Actual_group()); pm && pm->Typespec())
             if (auto sat = dynamic_cast<const UHDM::array_typespec*>(pm->Typespec()->Actual_typespec());
                 sat && sat->Elem_typespec() &&
-                dynamic_cast<const UHDM::array_typespec*>(sat->Elem_typespec()->Actual_typespec()))
+                dynamic_cast<const UHDM::array_typespec*>(sat->Elem_typespec()->Actual_typespec())) {
+                // ... unless every bit of the constant is the same
+                // (`(others => (others => 0))`): then no layout differs.
+                // An aggregate whose every leaf is the constant 0.
+                std::function<bool(const any*, int)> zero = [&](const any* e, int d) -> bool {
+                    if (!e || d > 8) return false;
+                    if (auto tp = dynamic_cast<const tagged_pattern*>(e)) return zero(tp->Pattern(), d + 1);
+                    if (auto op = dynamic_cast<const operation*>(e)) {
+                        if (op->VpiOpType() != vpiAssignmentPatternOp || !op->Operands() || op->Operands()->empty())
+                            return false;
+                        for (auto o : *op->Operands())
+                            if (!zero(o, d + 1)) return false;
+                        return true;
+                    }
+                    if (auto c = dynamic_cast<const constant*>(e)) {
+                        RTLIL::SigSpec v = import_constant(c);
+                        return v.size() > 0 && v.is_fully_zero();
+                    }
+                    return false;
+                };
+                const any* crhs = nullptr;
+                if (auto sc = dynamic_cast<const UHDM::scope*>(pm->VpiParent()); sc && sc->Param_assigns())
+                    for (auto pa : *sc->Param_assigns())
+                        if (pa->Lhs() == pm) crhs = pa->Rhs();
+                if (!zero(crhs, 0))
                 log_error("%s: the slice '%s(.. to ..)' of a VHDL array-of-arrays constant is not supported "
                           "yet (#2320)\n",
                           get_src_attribute(uhdm_part).c_str(), std::string(uhdm_part->VpiName()).c_str());
+            }
 
     const any* parent = uhdm_part->VpiParent();
     if (!parent) {
@@ -21726,9 +21751,7 @@ RTLIL::SigSpec UhdmImporter::import_part_select(const part_select* uhdm_part, co
                 // A VHDL array SIGNAL or VARIABLE with no wire (`signal b :
                 // int_vec2(1 to 3)(1 to 2) := ...` that nothing drives,
                 // #2320): the empty slice read 0.
-                if (is_vhdl_source(uhdm_part) && uhdm_part->Actual_group() &&
-                    (uhdm_part->Actual_group()->UhdmType() == uhdmarray_net ||
-                     uhdm_part->Actual_group()->UhdmType() == uhdmarray_var))
+                if (vhdl_wireless_array_of_arrays_signal(uhdm_part))
                     log_error("%s: the slice of '%s' cannot be read: its array has no wire, which is not supported "
                               "yet (#2320)\n",
                               get_src_attribute(uhdm_part).c_str(), base_signal_name.c_str());
@@ -21739,9 +21762,7 @@ RTLIL::SigSpec UhdmImporter::import_part_select(const part_select* uhdm_part, co
                 RTLIL::SigSpec sp;
                 if (scope_param_slice(uhdm_part, input_mapping, sp)) return sp;
                 std::string gen_scope = get_current_gen_scope();
-                if (is_vhdl_source(uhdm_part) && uhdm_part->Actual_group() &&
-                    (uhdm_part->Actual_group()->UhdmType() == uhdmarray_net ||
-                     uhdm_part->Actual_group()->UhdmType() == uhdmarray_var))
+                if (vhdl_wireless_array_of_arrays_signal(uhdm_part))
                     log_error("%s: the slice of '%s' cannot be read: its array has no wire, which is not supported "
                               "yet (#2320)\n",
                               get_src_attribute(uhdm_part).c_str(), base_signal_name.c_str());
@@ -23374,6 +23395,19 @@ bool UhdmImporter::scope_param_value(const parameter* p, RTLIL::SigSpec& val, in
 }
 
 // A constant slice of a scope constant (`M(1 downto 0)`): see scope_param_value().
+// A slice of a VHDL array-of-arrays SIGNAL that has no wire (`signal b :
+// int_vec2(1 to 3)(1 to 2) := ...` that nothing drives, #2320): the empty
+// slice read 0.  (A one-level array or a variable without a wire is read
+// by other paths after the empty result.)
+bool UhdmImporter::vhdl_wireless_array_of_arrays_signal(const part_select* ps) {
+    if (!ps || !is_vhdl_source(ps)) return false;
+    auto an = dynamic_cast<const array_net*>(ps->Actual_group());
+    if (!an || !an->Typespec()) return false;
+    auto oat = dynamic_cast<const array_typespec*>(an->Typespec()->Actual_typespec());
+    return oat && oat->Elem_typespec() &&
+           dynamic_cast<const array_typespec*>(oat->Elem_typespec()->Actual_typespec());
+}
+
 bool UhdmImporter::scope_param_slice(const part_select* ps, const std::map<std::string, RTLIL::SigSpec>* input_mapping,
                                      RTLIL::SigSpec& out) {
     auto p = ps ? dynamic_cast<const parameter*>(ps->Actual_group()) : nullptr;
