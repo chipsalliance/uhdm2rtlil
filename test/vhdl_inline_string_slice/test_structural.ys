@@ -1,0 +1,6 @@
+# o = "AB" (16'h4142), as nvc reads it.
+read_uhdm slpp_all/surelog.uhdm
+hierarchy -check -top vhdl_inline_string_slice
+proc; flatten; opt
+check -assert
+sat -verify -prove o 16'h4142
