@@ -1012,6 +1012,14 @@ struct UhdmImporter {
     std::vector<LoopFrame> loop_frames_;
     // A VHDL function-local ARRAY's static range (#2205): left, right.
     std::map<const UHDM::any*, std::pair<int, int>> vhdl_local_array_range_;
+    // The index range of what a VHDL call returns, when every `return` of
+    // its inlined body names one object of a known range (`return r;`, `r :
+    // state_vec(x'range)`, #2400): an outer call's unconstrained formal bound
+    // to it (`possum(rot(sv))`) takes its range.  The direction is kept when
+    // known; a call whose returns disagree is dropped.
+    struct VhdlCallRange { int left, right, dir; bool conflict; };
+    std::map<const UHDM::any*, VhdlCallRange> vhdl_call_result_range_;
+    std::set<const UHDM::any*> vhdl_call_result_seen_;
     // A labelled `next` / `exit` of an ENCLOSING loop; false (nothing done)
     // when it targets the innermost loop or no frame carries its label.
     bool emit_labelled_loop_escape(const UHDM::any* stmt, RTLIL::CaseRule* parent);
@@ -2892,6 +2900,7 @@ struct UhdmImporter {
     bool last_vhdl_array_result_range_ok_ = false;
     int64_t last_vhdl_array_result_left_ = 0, last_vhdl_array_result_right_ = 0;
     RTLIL::SigSpec reorder_vhdl_call_to_descending(const UHDM::any* lhs, const UHDM::any* rhs, RTLIL::SigSpec v);
+    void record_vhdl_call_result_range(const UHDM::return_stmt* ret);
     RTLIL::SigSpec vhdl_local_array_return(const UHDM::any* e, const RTLIL::SigSpec& v,
                                            const std::map<std::string, RTLIL::SigSpec>* mapping = nullptr);
     RTLIL::SigSpec import_vhdl_integer_op(const UHDM::operation* op,

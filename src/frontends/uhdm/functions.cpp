@@ -5421,6 +5421,26 @@ RTLIL::Process* UhdmImporter::generate_function_process(const function* func_def
                             arg_val = rev;
                         }
                     }
+                    // A CALL's result bound to an unconstrained array formal
+                    // (`possum(rot(dv))`, #2400): an array value keeps its
+                    // LEFT element at the low end, the formal its lowest
+                    // index.  For a descending range the two differ.
+                    if (is_vhdl_source(func_def) && fc && fc->Tf_call_args() &&
+                        arg_idx < (int)fc->Tf_call_args()->size())
+                        if (auto ic = dynamic_cast<const func_call*>((*fc->Tf_call_args())[arg_idx]))
+                            if (auto cr = vhdl_call_result_range_.find(ic);
+                                cr != vhdl_call_result_range_.end() && !cr->second.conflict)
+                                if (auto fr = unconstrained_formal_range_.find(io_decl);
+                                    fr != unconstrained_formal_range_.end() && fr->second.first > fr->second.second) {
+                                    const int n = fr->second.first - fr->second.second + 1;
+                                    auto few = unconstrained_formal_elem_w_.find(io_decl);
+                                    const int ew = few != unconstrained_formal_elem_w_.end() ? few->second : 0;
+                                    if (ew > 1 && n >= 2 && arg_val.size() == n * ew) {
+                                        RTLIL::SigSpec rev;
+                                        for (int k = n - 1; k >= 0; k--) rev.append(arg_val.extract(k * ew, ew));
+                                        arg_val = rev;
+                                    }
+                                }
                     if (arg_val.size() < width) {
                         // Signed only when the actual IS a whole signed wire.
                         // A slice of one is a bit-/part-select or a packed
@@ -5806,6 +5826,13 @@ RTLIL::Process* UhdmImporter::generate_function_process(const function* func_def
                             var_width = (std::abs(lv - rv) + 1) * fe->second;
                             unconstrained_formal_range_[var] = {lv, rv};
                             unconstrained_formal_elem_w_[var] = fe->second;
+                            // ... and laid out as the formal it copies, its
+                            // lowest index at the low end: its reads took
+                            // that layout, but its element writes the
+                            // local one (left bound low), so on a
+                            // descending range `r(3) := r(3) + 1` wrote r(2)
+                            // (found with #2400).
+                            vhdl_local_array_range_.erase(var);
                         }
                     }
             local_var_widths[var_name] = var_width;

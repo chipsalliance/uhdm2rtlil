@@ -1866,9 +1866,12 @@ void UhdmImporter::process_stmt_to_case(const any* stmt, RTLIL::CaseRule* case_r
                     // the local keeps its LEFT element at the low end, as its
                     // element writes and reads do (#2205), where the pattern
                     // laid it out lowest index first (#2414).
+                    // (A local that starts from a formal's value is in the
+                    // object layout instead, see unconstrained_formal_range_.)
                     if (auto lr = dynamic_cast<const ref_obj*>(assign->Lhs()); lr && is_vhdl_source(lr))
                         if (auto ar = vhdl_local_array_range_.find(lr->Actual_group());
-                            ar != vhdl_local_array_range_.end() && ar->second.first > ar->second.second) {
+                            ar != vhdl_local_array_range_.end() && ar->second.first > ar->second.second &&
+                            !unconstrained_formal_range_.count(lr->Actual_group())) {
                             const int n = ar->second.first - ar->second.second + 1;
                             const operation* agg = dynamic_cast<const operation*>(assign->Rhs());
                             if (agg && agg->VpiOpType() == vpiCastOp && agg->Operands() && agg->Operands()->size() == 1)
@@ -1878,7 +1881,22 @@ void UhdmImporter::process_stmt_to_case(const any* stmt, RTLIL::CaseRule* case_r
                             if (positional)
                                 for (auto e : *agg->Operands())
                                     if (!e || e->UhdmType() == uhdmtagged_pattern) positional = false;
-                            if (positional && rhs_sig.size() > 0 && rhs_sig.size() % n == 0) {
+                            // ... and so is an array OBJECT copied whole (`r :=
+                            // x;`, x a formal or a signal): it keeps its
+                            // LOWEST index at the low end, and copied as it
+                            // was, `return r` into a (3 downto 2) target came
+                            // back reversed (found with #2400).
+                            bool object = false;
+                            if (auto rr = dynamic_cast<const ref_obj*>(assign->Rhs());
+                                rr && rr->UhdmType() == uhdmref_obj && rr->Actual_group()) {
+                                const any* ro = rr->Actual_group();
+                                object = ro->UhdmType() == uhdmio_decl || ro->UhdmType() == uhdmarray_net ||
+                                         ro->UhdmType() == uhdmarray_var;
+                                // ... but not another left-low local
+                                if (vhdl_local_array_range_.count(ro) && !unconstrained_formal_range_.count(ro))
+                                    object = false;
+                            }
+                            if ((positional || object) && rhs_sig.size() > 0 && rhs_sig.size() % n == 0) {
                                 const int ew = rhs_sig.size() / n;
                                 RTLIL::SigSpec rev;
                                 for (int k = n - 1; k >= 0; k--) rev.append(rhs_sig.extract(k * ew, ew));
@@ -2439,6 +2457,15 @@ void UhdmImporter::process_stmt_to_case(const any* stmt, RTLIL::CaseRule* case_r
                                 const int l = fr->second.first, r = fr->second.second;
                                 if (std::abs(l - r) + 1 == base_sig.size())
                                     offset = l >= r ? idx - r : r - idx;
+                            } else if (fr != unconstrained_formal_range_.end() && element_width > 1 &&
+                                       is_vhdl_source(bs)) {
+                                // ... of multi-bit elements: by element, its
+                                // LOWEST index at the low end, as it is read
+                                // (a local copying a formal, `r : t(x'range)
+                                // := x`; found with #2400).
+                                const int l = fr->second.first, r = fr->second.second;
+                                if ((std::abs(l - r) + 1) * element_width == base_sig.size())
+                                    offset = (idx - std::min(l, r)) * element_width;
                             }
                             // A VHDL ARRAY local: the element at the LEFT
                             // bound is at the low end (#2205).
@@ -2543,6 +2570,16 @@ void UhdmImporter::process_stmt_to_case(const any* stmt, RTLIL::CaseRule* case_r
                                 const int l = fr->second.first, r = fr->second.second;
                                 idx32 = l >= r ? module->Sub(NEW_ID, idx32, RTLIL::Const(r, 32), false)
                                                : module->Sub(NEW_ID, RTLIL::Const(r, 32), idx32, false);
+                                shamt = idx32;
+                            }
+                            // ... of multi-bit elements: from its LOWEST index
+                            // (found with #2400).
+                            if (auto fr = unconstrained_formal_range_.find(bs->Actual_group());
+                                fr != unconstrained_formal_range_.end() && element_width > 1 && is_vhdl_source(bs) &&
+                                !vhdl_local_array_range_.count(bs->Actual_group()) &&
+                                (std::abs(fr->second.first - fr->second.second) + 1) * element_width == bw) {
+                                const int lo = std::min(fr->second.first, fr->second.second);
+                                idx32 = module->Sub(NEW_ID, idx32, RTLIL::Const(lo, 32), false);
                                 shamt = idx32;
                             }
                             if (auto ar = vhdl_local_array_range_.find(bs->Actual_group());
@@ -4086,6 +4123,7 @@ void UhdmImporter::process_stmt_to_case(const any* stmt, RTLIL::CaseRule* case_r
         // function reached only via `return X` returned 0 — observed in
         // simple_package's `increment_data(bus_in.data)`.
         const return_stmt* ret = any_cast<const return_stmt*>(stmt);
+        record_vhdl_call_result_range(ret);
         if (ret && ret->VpiCondition() && result_wire) {
             // The return expression's assignment context is THIS function's
             // return width — not the enclosing call site's context, which
@@ -22226,6 +22264,16 @@ bool UhdmImporter::attribute_prefix_range(const any* prefix, int& left, int& rig
         ~ActiveGuard() { s.erase(p); }
     } active_guard{attribute_prefix_range_active_, prefix};
     attribute_prefix_dir_ = 0;
+    // A CALL whose inlined body returned an object of a known range
+    // (`possum(rot(sv))`, #2400).
+    if (prefix->UhdmType() == uhdmfunc_call && is_vhdl_source(prefix))
+        if (auto cr = vhdl_call_result_range_.find(prefix);
+            cr != vhdl_call_result_range_.end() && !cr->second.conflict) {
+            left = cr->second.left;
+            right = cr->second.right;
+            attribute_prefix_dir_ = cr->second.dir;
+            return true;
+        }
     // A FIELD of a record object (`r.f'range`, #2207): the field's own type.
     if (auto hp = dynamic_cast<const hier_path*>(prefix); hp && hp->Path_elems() && hp->Path_elems()->size() >= 2) {
         auto& pe = *hp->Path_elems();
@@ -36749,6 +36797,37 @@ RTLIL::SigSpec UhdmImporter::import_vhdl_integer_op(const UHDM::operation* op,
 // there (#2193) -- the same thing only for an ascending range.  Returned as
 // it was, `sd <= fdn(a)` read sd(3) = a + 3 (#2277).  The value in the
 // array-value layout; `v` unchanged otherwise.
+// The range of what the VHDL call being inlined returns (#2400): `return
+// r;` of a local or a formal whose range this call fixed.  Every return of
+// the body must agree; one naming anything else drops the call.
+void UhdmImporter::record_vhdl_call_result_range(const UHDM::return_stmt* ret) {
+    if (!ret || !is_vhdl_source(ret)) return;
+    FunctionCallContext* ctx = getCurrentFunctionContext();
+    if (!ctx || !ctx->call_site) return;
+    bool known = false;
+    int l = 0, r = 0, d = 0;
+    if (auto ref = dynamic_cast<const UHDM::ref_obj*>(ret->VpiCondition());
+        ref && ref->UhdmType() == uhdmref_obj && ref->Actual_group()) {
+        const UHDM::any* o = ref->Actual_group();
+        if (auto lr = vhdl_local_array_range_.find(o); lr != vhdl_local_array_range_.end()) {
+            l = lr->second.first;
+            r = lr->second.second;
+            d = l < r ? 1 : l > r ? -1 : 0;
+            known = true;
+        } else if (auto fr = unconstrained_formal_range_.find(o); fr != unconstrained_formal_range_.end()) {
+            l = fr->second.first;
+            r = fr->second.second;
+            auto fd = unconstrained_formal_dir_.find(o);
+            d = fd != unconstrained_formal_dir_.end() ? fd->second : (l < r ? 1 : l > r ? -1 : 0);
+            known = true;
+        }
+    }
+    const bool first = vhdl_call_result_seen_.insert(ctx->call_site).second;
+    auto& cr = vhdl_call_result_range_[ctx->call_site];
+    if (first) cr = {l, r, d, !known};
+    else if (!known || cr.left != l || cr.right != r || cr.dir != d) cr.conflict = true;
+}
+
 RTLIL::SigSpec UhdmImporter::vhdl_local_array_return(const UHDM::any* e, const RTLIL::SigSpec& v,
                                                      const std::map<std::string, RTLIL::SigSpec>* mapping) {
     // `return init & one;` of a function returning an ARRAY type: the
@@ -36953,6 +37032,25 @@ RTLIL::SigSpec UhdmImporter::vhdl_local_array_return(const UHDM::any* e, const R
             if (n >= 2 && v.size() == n) {
                 RTLIL::SigSpec out;
                 for (int k = n - 1; k >= 0; k--) out.append(v.extract(k, 1));
+                return out;
+            }
+        }
+    // `return r;` of an array in the OBJECT layout -- a local initialised
+    // from a formal (`variable r : state_vec(x'range) := x`) or an
+    // unconstrained formal itself -- whose range this call fixed DESCENDING:
+    // its lowest index is at the low end, not its left one.  Converted to
+    // the value layout, so that the reorder into a descending target hands
+    // it back unchanged; it came back reversed (found with #2400).
+    if (auto r = dynamic_cast<const ref_obj*>(e); r && r->VpiType() == vpiRefObj && is_vhdl_source(r) && !v.empty())
+        if (auto fr = unconstrained_formal_range_.find(r->Actual_group()); fr != unconstrained_formal_range_.end()) {
+            auto fd = unconstrained_formal_dir_.find(r->Actual_group());
+            const int l = fr->second.first, rr = fr->second.second;
+            const bool desc = fd != unconstrained_formal_dir_.end() ? fd->second < 0 : l > rr;
+            const int n = std::abs(l - rr) + 1;
+            if (desc && l > rr && n >= 2 && v.size() % n == 0 && v.size() / n > 1) {
+                const int ew = v.size() / n;
+                RTLIL::SigSpec out;
+                for (int k = n - 1; k >= 0; k--) out.append(v.extract(k * ew, ew));
                 return out;
             }
         }
