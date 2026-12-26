@@ -2711,6 +2711,8 @@ struct UhdmImporter {
     // std_logic_vector`), from its actuals: the widest actual passed to an
     // unconstrained vector formal (#2013).  -1 when the return is
     // constrained, or no such formal exists.
+    int vhdl_string_local_return_width(const UHDM::function* f, const std::vector<RTLIL::SigSpec>& args,
+                                        const UHDM::tf_call* call = nullptr);
     int vhdl_unconstrained_return_width(const UHDM::function* f, const std::vector<RTLIL::SigSpec>& args,
                                         const UHDM::tf_call* call = nullptr);
     RTLIL::SigSpec import_attribute_name(const UHDM::attribute_name* an,

@@ -2113,17 +2113,54 @@ void UhdmImporter::process_stmt_to_case(const any* stmt, RTLIL::CaseRule* case_r
                     }
 
                     // A slice of a VHDL STRING local (`r(1 to 1) :=
-                    // encode(...)`): its element is a character, but the
-                    // select is taken in bits, so the write lands on the
-                    // wrong bits and the rest of r reads X.  Until that is
-                    // fixed (#2435) the slice is written with a placeholder
-                    // that refuses the read if the design reads it.
+                    // encode(...)`, `r : string(1 to 2)`): its element is a
+                    // CHARACTER, the left one at the MSB end, as a string
+                    // value is laid out.  Taken in bits, the write landed on
+                    // the wrong bits and the rest of r read X (#2435).  The
+                    // local's typespec keeps its range; without one the
+                    // slice is written with a placeholder that refuses the
+                    // read if the design reads it.
                     if (is_vhdl_source(assign) && ps_ew == 1 && base_name != func_name && width > 0)
                         if (auto gv = dynamic_cast<const UHDM::variables*>(ps->Actual_group());
                             gv && gv->Typespec() && gv->Typespec()->Actual_typespec() &&
-                            gv->Typespec()->Actual_typespec()->UhdmType() == uhdmstring_typespec)
-                            rhs_sig = sim_only_placeholder(width, "a string slice write from a nested call in an "
-                                                           "inlined function is not modelled", assign, "#2435");
+                            gv->Typespec()->Actual_typespec()->UhdmType() == uhdmstring_typespec) {
+                            auto sts = any_cast<const UHDM::string_typespec*>(gv->Typespec()->Actual_typespec());
+                            bool placed = false;
+                            // Its bounds fold against this call's formals
+                            // (`string(1 to 2 + a'length)`); a bound that
+                            // does not fold keeps the placeholder.
+                            if (sts->Ranges() && sts->Ranges()->size() == 1) {
+                                const range* r0 = (*sts->Ranges())[0];
+                                bool sf = force_const_fold;
+                                force_const_fold = true;
+                                RTLIL::SigSpec ls = r0->Left_expr() ? import_expression(r0->Left_expr(), &input_mapping) : RTLIL::SigSpec();
+                                RTLIL::SigSpec rs = r0->Right_expr() ? import_expression(r0->Right_expr(), &input_mapping) : RTLIL::SigSpec();
+                                force_const_fold = sf;
+                                if (ls.is_fully_const() && rs.is_fully_const() && ls.size() && rs.size()) {
+                                    const int L = ls.as_const().as_int(true), R = rs.as_const().as_int(true);
+                                    const bool up = r0->VhpiIsUpP();
+                                    const int n = up ? R - L + 1 : L - R + 1;
+                                    const int lo = std::min(left_val, right_val), hi = std::max(left_val, right_val);
+                                    // character k sits pos(k) from the left
+                                    auto pos = [&](int k) { return up ? k - L : L - k; };
+                                    const int far = std::max(pos(lo), pos(hi));
+                                    const int nch = hi - lo + 1;
+                                    if (n > 0 && base_spec.size() == n * 8 && pos(lo) >= 0 && pos(lo) < n && pos(hi) >= 0 &&
+                                        pos(hi) < n) {
+                                        offset = (n - 1 - far) * 8;
+                                        width = nch * 8;
+                                        if (rhs_sig.size() != width) {
+                                            if (rhs_sig.size() > width) rhs_sig = rhs_sig.extract(0, width);
+                                            else rhs_sig.extend_u0(width);
+                                        }
+                                        placed = true;
+                                    }
+                                }
+                            }
+                            if (!placed)
+                                rhs_sig = sim_only_placeholder(width, "a string slice write from a nested call in an "
+                                                               "inlined function is not modelled", assign, "#2435");
+                        }
                     if (base_spec.size() > 0 && offset + width <= base_spec.size()) {
                         if (!ssa_slice_write(base_name, offset, width))
                             lhs_sig = base_spec.extract(offset, width);
@@ -14752,6 +14789,28 @@ RTLIL::SigSpec UhdmImporter::import_operation(const operation* uhdm_op, const UH
                             int w = get_width_from_typespec(vat->Elem_typespec()->Actual_typespec(), inst);
                             if (w > 1 && tw % w == 0) { ew = w; fill_elem_ts = vat->Elem_typespec()->Actual_typespec(); }
                         }
+                }
+                // A VHDL STRING target (`r := (others => '.')`, `r :
+                // string(1 to 5)` a function local): its elements are
+                // CHARACTERs.  The fill replicated bit 0 of '.' (#2435).
+                if (ew == 1 && tw > 0 && tw % 8 == 0 && is_vhdl_source(uhdm_op)) {
+                    const UHDM::typespec* sts = ats;
+                    if (!sts && uhdm_op->VpiParent()) {
+                        const UHDM::any* par = uhdm_op->VpiParent();
+                        const UHDM::any* lhs = nullptr;
+                        if (par->UhdmType() == uhdmcont_assign) lhs = any_cast<const UHDM::cont_assign*>(par)->Lhs();
+                        else if (par->UhdmType() == uhdmassignment) lhs = any_cast<const UHDM::assignment*>(par)->Lhs();
+                        const UHDM::any* tgt = nullptr;
+                        if (auto r = dynamic_cast<const UHDM::ref_obj*>(lhs); r && r->UhdmType() == uhdmref_obj)
+                            tgt = r->Actual_group();
+                        else if (auto v = dynamic_cast<const UHDM::variables*>(par); v && v->Expr() == uhdm_op)
+                            tgt = v;
+                        const UHDM::ref_typespec* trt = nullptr;
+                        if (auto v = dynamic_cast<const UHDM::variables*>(tgt)) trt = v->Typespec();
+                        else if (auto nt = dynamic_cast<const UHDM::nets*>(tgt)) trt = nt->Typespec();
+                        if (trt) sts = trt->Actual_typespec();
+                    }
+                    if (sts && sts->UhdmType() == uhdmstring_typespec) ew = 8;
                 }
                 // A row of a packed array of TYPED elements (enum / typedef'd
                 // vector): its elements are the leaf type, not bits

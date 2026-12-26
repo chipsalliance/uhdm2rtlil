@@ -5262,6 +5262,21 @@ RTLIL::Process* UhdmImporter::generate_function_process(const function* func_def
                                 int cnt = std::abs(al0 - ar0) + 1;
                                 if (arr_bound && args[arg_idx].size() % cnt != 0) arr_bound = false;
                             }
+                            // A NULL actual (`variable n : ta(apple downto
+                            // banana)`, NvcRegress null3): it has no
+                            // elements, but its bounds and direction still
+                            // answer `a'left`, `a'right` and `a'length` (0).
+                            // Unbound, `encode(a'left)` read an empty
+                            // operand (#2435).  Its width stays as it is: no
+                            // index of a null array selects anything.
+                            int nl = 0, nr = 0;
+                            if (!arr_bound && aat && is_vhdl_source(func_def) &&
+                                (!aat->Ranges() || aat->Ranges()->empty()) && aact &&
+                                attribute_prefix_range(aact, nl, nr) && attribute_prefix_dir_ &&
+                                (attribute_prefix_dir_ > 0 ? nl > nr : nl < nr)) {
+                                unconstrained_formal_range_[io_decl] = {nl, nr};
+                                unconstrained_formal_dir_[io_decl] = attribute_prefix_dir_;
+                            }
                             if (arr_bound) {
                                 width = args[arg_idx].size();
                                 unconstrained_formal_range_[io_decl] = {al0, ar0};
@@ -6868,12 +6883,103 @@ static int vhdl_string_return_width(const UHDM::any* s, UhdmImporter* imp, bool&
     }
 }
 
+// The width of a VHDL function returning `string` whose every return is
+// the same LOCAL `r : string(l to r)` (#2435): the local's range, folded
+// with the formals bound to this call's constant actuals and the array /
+// string formals' ranges taken from their actuals.  -1 when any return is
+// something else or the range does not fold.
+int UhdmImporter::vhdl_string_local_return_width(const UHDM::function* f,
+                                                 const std::vector<RTLIL::SigSpec>& args,
+                                                 const UHDM::tf_call* call) {
+    const UHDM::variables* local = nullptr;
+    bool ok = true;
+    std::function<void(const UHDM::any*)> walk = [&](const UHDM::any* s) {
+        if (!s || !ok) return;
+        switch (s->UhdmType()) {
+        case UHDM::uhdmreturn_stmt: {
+            auto rr = dynamic_cast<const UHDM::ref_obj*>(any_cast<const UHDM::return_stmt*>(s)->VpiCondition());
+            auto v = rr && rr->UhdmType() == UHDM::uhdmref_obj ? dynamic_cast<const UHDM::variables*>(rr->Actual_group())
+                                                              : nullptr;
+            if (!v || (local && local != v)) ok = false;
+            local = v;
+            return;
+        }
+        case UHDM::uhdmbegin:
+        case UHDM::uhdmnamed_begin:
+            if (auto stmts = begin_block_stmts(s))
+                for (auto c : *stmts) walk(c);
+            return;
+        case UHDM::uhdmif_stmt:
+            walk(any_cast<const UHDM::if_stmt*>(s)->VpiStmt());
+            return;
+        case UHDM::uhdmif_else:
+            walk(any_cast<const UHDM::if_else*>(s)->VpiStmt());
+            walk(any_cast<const UHDM::if_else*>(s)->VpiElseStmt());
+            return;
+        case UHDM::uhdmassignment:
+        case UHDM::uhdmnull_stmt:
+        case UHDM::uhdmimmediate_assert:
+            return;
+        default:
+            ok = false;   // a loop, a case, a call: not followed
+            return;
+        }
+    };
+    walk(f->Stmt());
+    if (!ok || !local || !local->Typespec()) return -1;
+    auto st = dynamic_cast<const UHDM::string_typespec*>(local->Typespec()->Actual_typespec());
+    if (!st || !st->Ranges() || st->Ranges()->size() != 1) return -1;
+    const UHDM::range* r0 = (*st->Ranges())[0];
+    if (!r0->Left_expr() || !r0->Right_expr()) return -1;
+    std::map<std::string, RTLIL::SigSpec> binds;
+    auto saved_range = unconstrained_formal_range_;
+    auto saved_dir = unconstrained_formal_dir_;
+    if (f->Io_decls()) {
+        size_t k = 0;
+        for (auto io : *f->Io_decls()) {
+            if (k < args.size() && args[k].is_fully_const() && args[k].is_fully_def())
+                binds[std::string(io->VpiName())] = args[k];
+            const UHDM::any* act = (call && call->Tf_call_args() && k < call->Tf_call_args()->size())
+                                       ? (*call->Tf_call_args())[k] : nullptr;
+            int al = 0, ar = 0;
+            if (act && attribute_prefix_range(act, al, ar)) {
+                unconstrained_formal_range_[io] = {al, ar};
+                // its direction too: `ta(apple downto banana)` is NULL
+                if (attribute_prefix_dir_) unconstrained_formal_dir_[io] = attribute_prefix_dir_;
+                else unconstrained_formal_dir_.erase(io);
+            }
+            k++;
+        }
+    }
+    bool sf = force_const_fold;
+    force_const_fold = true;
+    func_param_binds_.push_back(binds);
+    RTLIL::SigSpec l = import_expression(r0->Left_expr(), &binds);
+    RTLIL::SigSpec r = import_expression(r0->Right_expr(), &binds);
+    func_param_binds_.pop_back();
+    force_const_fold = sf;
+    unconstrained_formal_range_ = saved_range;
+    unconstrained_formal_dir_ = saved_dir;
+    if (!l.is_fully_const() || !r.is_fully_const() || !l.is_fully_def() || !r.is_fully_def() || !l.size() || !r.size())
+        return -1;
+    const int64_t lv = l.as_const().as_int(true), rv = r.as_const().as_int(true);
+    // A null range (`1 to 0`) has no characters; UHDM's range keeps the
+    // direction, so a descending one counts as null when left < right.
+    const bool up = r0->VhpiIsUpP();
+    const int64_t n = up ? rv - lv + 1 : lv - rv + 1;
+    return n > 0 ? int(n) * 8 : -1;
+}
+
 int UhdmImporter::vhdl_unconstrained_return_width(const UHDM::function* f,
                                                   const std::vector<RTLIL::SigSpec>& args,
                                                   const UHDM::tf_call* call) {
     if (!f || !is_vhdl_source(f) || !f->Return() || !f->Return()->Typespec()) return -1;
     if (auto rt = f->Return()->Typespec()->Actual_typespec();
         rt && rt->UhdmType() == UHDM::uhdmstring_typespec) {
+        // `return r;` of a local `r : string(1 to 2 + a'length)` (#2435):
+        // its range folded under this call, the formals' ranges taken from
+        // their actuals.
+        if (int lw = vhdl_string_local_return_width(f, args, call); lw > 0) return lw;
         bool ok = true;
         int w = vhdl_string_return_width(f->Stmt(), this, ok);
         return ok && w > 0 ? w : -1;
