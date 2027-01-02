@@ -1,0 +1,6 @@
+# The LRM values (Verilator 5.054 agrees): A - B is -2 for untyped integer
+# parameters, so A - B + 2 is 0; `int unsigned` stays unsigned.
+read_uhdm slpp_all/surelog.uhdm
+hierarchy -check -top dut
+flatten; proc; opt
+sat -verify -prove s1 8'h5a -prove s2 1 -prove s3 1 -prove s4 8'h2d -prove s5 0 -prove u1 0
