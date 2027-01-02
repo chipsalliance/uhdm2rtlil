@@ -1,0 +1,13 @@
+# The --values mismatches that are known: `<case> <note>`, one per line.
+# A value check compares nvc's simulation of the original source with the
+# read_uhdm netlist (values.py).  A mismatch listed here does not fail the
+# run; one that is not listed does, and so does a listed case that no longer
+# mismatches.  Every entry says why:
+#   analyzed: conv_integer-metavalue -- std_logic_arith's CONV_INTEGER maps
+#     an operand holding 'U'/'X'/'W'/'Z'/'-' to 0 (with a warning) where the
+#     netlist computes from X; the check must report the flag
+#     [conv_integer-metavalue] for such an entry.
+#   #<issue> -- a reader bug, filed.
+# A self-checking testbench whose asserts sit in a run-once process has no
+# check in its netlist yet (#2609): it is a skip, not a mismatch.
+GhdlGna/gna/issue3440/repro.vhdl #2611 a VHDL-2008 bit-string literal of type STRING (1sx"F") reads as its bit value, not as the characters '0'/'1'
