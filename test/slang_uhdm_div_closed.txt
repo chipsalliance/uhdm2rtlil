@@ -43,3 +43,11 @@ verilog-pcie/pcie_us_if_cc # #2086 (same, `seg_cc_hdr[...]` field writes), co-si
 verilog-pcie/pcie_us_if_rq # #2086 (same), co-sim PASS + equivalent, 2026-12-14
 rsd/DCacheArray            # #2086 (dead loop variable `way` matched an inlined function's FORMAL by name and dropped its binding; a regression from #1753), co-sim PASS, 2026-12-14
 openpiton/oled_transform   # #2086 ADJUDICATED, not a fix: an out-of-range read of the 128-entry glyph table (index 212) is X by the LRM; Verilator and read_slang wrap it (formal side: test/formal_adjudicated.txt, 2026-11-08), 2026-12-14
+verilog-pcie/pcie_tlp_fifo   # #2595 (#2588: a generate-scope `reg` written with blocking assignments in `always @*` read its FINAL value, so the segment packer selected one FIFO entry for every segment), co-sim PASS, 2027-01-02 nightly
+verilog-pcie/pcie_tlp_demux  # #2595 (same), co-sim PASS, 2027-01-02 nightly
+verilog-pcie/pcie_us_if_cq   # #2595 (same), co-sim PASS, 2027-01-02 nightly
+verilog-pcie/pcie_ptile_if   # #2595 (same), co-sim PASS, 2027-01-02 nightly
+verilog-pcie/pcie_ptile_if_rx # #2595 (same), co-sim PASS, 2027-01-02 nightly
+verilog-pcie/pcie_s10_if     # #2595 (same), co-sim PASS, 2027-01-02 nightly
+verilog-pcie/pcie_s10_if_rx  # #2595 (same), co-sim PASS, 2027-01-02 nightly
+nvdla/NV_NVDLA_CDMA_WG_fifo_folded_ram_rws_128x5 # #2598 (#2591: NVDLA RAM models -- per-process latch staging, child net initializers), co-sim PASS, 2027-01-02 nightly
