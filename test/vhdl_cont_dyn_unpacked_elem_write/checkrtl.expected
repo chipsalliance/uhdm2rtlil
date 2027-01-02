@@ -1,0 +1,69 @@
+==== checkrtl report ====
+
+Clocks: 0 domains, 0 flip-flop bits
+
+Resets: 0 asynchronous, 0 synchronous
+
+Violations: 16
+
+  combloop: a combinational loop: a signal that depends on itself with no register in between
+    1. vhdl_cont_dyn_unpacked_elem_write.recs[0] [2]  [combloop]  dut.vhd:22.10-22.14
+        combinational loop through 2 signal bits: \recs[0] [2] ->
+        $auto$process.cpp:emit_dynamic_array_elem_field_write$N -> \recs[0] [2]
+    2. vhdl_cont_dyn_unpacked_elem_write.recs[1] [2]  [combloop]  dut.vhd:22.10-22.14
+        combinational loop through 2 signal bits: \recs[1] [2] ->
+        $auto$process.cpp:emit_dynamic_array_elem_field_write$N -> \recs[1] [2]
+    3. vhdl_cont_dyn_unpacked_elem_write.recs[2] [2]  [combloop]  dut.vhd:22.10-22.14
+        combinational loop through 2 signal bits: \recs[2] [2] ->
+        $auto$process.cpp:emit_dynamic_array_elem_field_write$N -> \recs[2] [2]
+    4. vhdl_cont_dyn_unpacked_elem_write.recs[3] [2]  [combloop]  dut.vhd:22.10-22.14
+        combinational loop through 2 signal bits: \recs[3] [2] ->
+        $auto$process.cpp:emit_dynamic_array_elem_field_write$N -> \recs[3] [2]
+
+  latch: a latch inferred from a combinational block that does not assign a variable on every path
+    1. vhdl_cont_dyn_unpacked_elem_write.mem[0] [7:0]  [inferred]  dut.vhd:20.10-20.13
+        latch inferred (8 bits): process $auto$module.cpp:import_continuous_assign$N does not
+        assign it on every path
+    2. vhdl_cont_dyn_unpacked_elem_write.mem[1] [7:0]  [inferred]  dut.vhd:20.10-20.13
+        latch inferred (8 bits): process $auto$module.cpp:import_continuous_assign$N does not
+        assign it on every path
+    3. vhdl_cont_dyn_unpacked_elem_write.mem[2] [7:0]  [inferred]  dut.vhd:20.10-20.13
+        latch inferred (8 bits): process $auto$module.cpp:import_continuous_assign$N does not
+        assign it on every path
+    4. vhdl_cont_dyn_unpacked_elem_write.mem[3] [7:0]  [inferred]  dut.vhd:20.10-20.13
+        latch inferred (8 bits): process $auto$module.cpp:import_continuous_assign$N does not
+        assign it on every path
+    5. vhdl_cont_dyn_unpacked_elem_write.nums[0] [31:0]  [inferred]  dut.vhd:21.10-21.14
+        latch inferred (32 bits): process $auto$module.cpp:import_continuous_assign$N does not
+        assign it on every path
+    6. vhdl_cont_dyn_unpacked_elem_write.nums[1] [31:0]  [inferred]  dut.vhd:21.10-21.14
+        latch inferred (32 bits): process $auto$module.cpp:import_continuous_assign$N does not
+        assign it on every path
+    7. vhdl_cont_dyn_unpacked_elem_write.nums[2] [31:0]  [inferred]  dut.vhd:21.10-21.14
+        latch inferred (32 bits): process $auto$module.cpp:import_continuous_assign$N does not
+        assign it on every path
+    8. vhdl_cont_dyn_unpacked_elem_write.nums[3] [31:0]  [inferred]  dut.vhd:21.10-21.14
+        latch inferred (32 bits): process $auto$module.cpp:import_continuous_assign$N does not
+        assign it on every path
+
+  undriven: a signal that is read but has no driver
+    1. vhdl_cont_dyn_unpacked_elem_write.recs[0] [1:0]  [undriven]  dut.vhd:22.10-22.14
+        wire has no driver (2 bits); used by: port B[0] of cell
+        $auto$expression.cpp:import_hier_path$N ($mux)
+    2. vhdl_cont_dyn_unpacked_elem_write.recs[1] [1:0]  [undriven]  dut.vhd:22.10-22.14
+        wire has no driver (2 bits); used by: port B[0] of cell
+        $auto$expression.cpp:import_hier_path$N ($mux)
+    3. vhdl_cont_dyn_unpacked_elem_write.recs[2] [1:0]  [undriven]  dut.vhd:22.10-22.14
+        wire has no driver (2 bits); used by: port B[0] of cell
+        $auto$expression.cpp:import_hier_path$N ($mux)
+    4. vhdl_cont_dyn_unpacked_elem_write.recs[3] [1:0]  [undriven]  dut.vhd:22.10-22.14
+        wire has no driver (2 bits); used by: port A[0] of cell
+        $auto$expression.cpp:import_hier_path$N ($mux)
+
+Summary
+  rule           violations   waived
+  combloop                4        0
+  latch                   8        0
+  undriven                4        0
+  total                  16        0
+==== end of checkrtl report ====
