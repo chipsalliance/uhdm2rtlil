@@ -1,0 +1,20 @@
+# Each write lands: with wp = rp = k the read returns what was written,
+# for every element k (the held elements are latches, async2sync makes
+# them provable).
+read_uhdm slpp_all/surelog.uhdm
+hierarchy -check -top vhdl_cont_dyn_unpacked_elem_write
+proc; flatten; opt_clean
+select -assert-min 1 t:$dlatch
+async2sync
+sat -verify -seq 1 -set wp 0 -set rp 0 -prove q d
+sat -verify -seq 1 -set wp 0 -set rp 0 -set-at 1 n 8'd5 -prove qn 8'd5
+sat -verify -seq 1 -set wp 0 -set rp 0 -prove qb b
+sat -verify -seq 1 -set wp 1 -set rp 1 -prove q d
+sat -verify -seq 1 -set wp 1 -set rp 1 -set-at 1 n 8'd42 -prove qn 8'd42
+sat -verify -seq 1 -set wp 1 -set rp 1 -prove qb b
+sat -verify -seq 1 -set wp 2 -set rp 2 -prove q d
+sat -verify -seq 1 -set wp 2 -set rp 2 -set-at 1 n 8'd79 -prove qn 8'd79
+sat -verify -seq 1 -set wp 2 -set rp 2 -prove qb b
+sat -verify -seq 1 -set wp 3 -set rp 3 -prove q d
+sat -verify -seq 1 -set wp 3 -set rp 3 -set-at 1 n 8'd116 -prove qn 8'd116
+sat -verify -seq 1 -set wp 3 -set rp 3 -prove qb b

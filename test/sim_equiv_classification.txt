@@ -117,3 +117,4 @@ lrm_array_reduction_with  artefact   # Verilator 5.048 evaluates item.index insi
 # nvc co-sim of VHDL tests (2026-12-15): read_uhdm defects, RTL is the reference
 vhdl19_inferred_constraint         bug   # recorded in structural_expected_fail.txt
 vhdl_shift_negative_amount  artefact   # nvc 1.23.1 rotates for a variable negative sra / sla amount (11100 sra -1 = 11001); ghdl -r and read_uhdm give the LRM 9.2.4 values (sim_equiv_analyzed.txt entry)
+vhdl_cont_dyn_unpacked_elem_write        artefact   # zero-delay latch-enable race, address and data changing in one delta; sat pins each element write (sim_equiv_analyzed.txt)

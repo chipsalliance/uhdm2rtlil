@@ -1447,3 +1447,17 @@ Test: sle_tb
     undefined module (it is not a black box unless -allow-undefined-modules
     is given).  A harness limitation, not a frontend divergence: there is no
     DUT with ports to compare.
+
+Test: vhdl_cont_dyn_unpacked_elem_write
+    Concurrent non-static-index writes (`nums(wp) <= n`) hold the other
+    elements, so the netlist keeps them in latches whose enables are decoded
+    from wp.  The harness changes wp and n in the same delta; in the
+    zero-delay gate-level netlist the old element's enable falls a delta
+    after the new n arrives, so that element captures n.  Every qn mismatch
+    (q and qb match) is that capture or a later read of the element it
+    corrupted: a model of it replays the netlist's qn on all post-init
+    cycles exactly.  With address and data driven 1 ns apart, the netlist
+    matches nvc on every cycle after initialization; cycles 0-2 remain, an
+    integer starting at 'left (0) against a latch starting at X.  The
+    process form of the same write diverges the same way.  test_structural.ys
+    proves each element's write with wp = rp = k.

@@ -2851,6 +2851,60 @@ void UhdmImporter::import_continuous_assign(const cont_assign* uhdm_assign) {
         }
     }
 
+    // The same 11.6 process when the element is one of an UNPACKED array
+    // (`mem(wp) <= d` on an array of std_logic_vector or of integer) or a
+    // record field of one (`a(i).f <= v`): the packed path above does not
+    // lower those, and the target was left undriven (the follow-up of #2594).
+    // Here the process is built for real -- a level-sensitive one, with the
+    // STa sync the element writers stage each element through (a hold
+    // default and `$0\elem`), so held array elements become latches; a held
+    // record field is a combinational hold, as for the process form.
+    // It is tried only for a target the plain import below could not write
+    // (the guard after it): a static index keeps the plain connect.
+    // `p` is the (empty) process to build; removed when the shape is not one.
+    auto lower_vhdl_elem_write_process = [&](RTLIL::Process* p) -> bool {
+        if (!(lhs_expr && !is_net_decl_assign &&
+              (lhs_expr->VpiType() == vpiBitSelect || lhs_expr->VpiType() == vpiVarSelect ||
+               lhs_expr->VpiType() == vpiHierPath))) {
+            module->remove(p);
+            return false;
+        }
+        add_src_attribute(p->attributes, uhdm_assign);
+        RTLIL::SyncRule* sta = new RTLIL::SyncRule();
+        sta->type = RTLIL::SyncType::STa;
+        p->syncs.push_back(sta);
+        std::map<std::string, RTLIL::SigSpec> saved_ccv;
+        saved_ccv.swap(current_comb_values);
+        const bool saved_ff_body = in_always_ff_body_mode;
+        in_always_ff_body_mode = false;
+        RTLIL::Process* saved_proc = current_comb_process;
+        current_comb_process = p;
+        RTLIL::CaseRule* root = &p->root_case;
+        bool done = false;
+        if (lhs_expr->VpiType() == vpiHierPath) {
+            auto hp = any_cast<const hier_path*>(lhs_expr);
+            done = emit_dynamic_array_elem_field_write(hp, rhs_expr, nullptr, root) ||
+                   emit_dynamic_struct_field_bit_write(hp, rhs_expr, nullptr, root);
+        } else {
+            if (lhs_expr->VpiType() == vpiBitSelect)
+                done = emit_dynamic_unpacked_array_write(
+                    any_cast<const bit_select*>(lhs_expr), rhs_expr, nullptr, root);
+            if (!done)
+                done = emit_dynamic_unpacked_array_partial_write(lhs_expr, rhs_expr, nullptr, root) ||
+                       emit_dynamic_unpacked_2d_flat_write(lhs_expr, rhs_expr, nullptr, root);
+        }
+        current_comb_process = saved_proc;
+        in_always_ff_body_mode = saved_ff_body;
+        current_comb_values.swap(saved_ccv);
+        if (done) {
+            if (mode_debug)
+                log("  VHDL concurrent non-static-index element write -> level-sensitive process\n");
+            return true;
+        }
+        module->remove(p);
+        return false;
+    };
+
     log("  About to import LHS expression (type=%d, UhdmType=%s)\n",
         lhs_expr ? lhs_expr->VpiType() : -1,
         lhs_expr ? UHDM::UhdmName(lhs_expr->UhdmType()).c_str() : "null");
@@ -2941,6 +2995,50 @@ void UhdmImporter::import_continuous_assign(const cont_assign* uhdm_assign) {
                     if (cell->output(conn.first))
                         for (auto& c : conn.second.chunks())
                             if (c.wire && cand.count(c.wire)) { bad.append(c); cand.erase(c.wire); }
+        }
+        if (!bad.empty() && module && lower_vhdl_elem_write_process(module->addProcess(NEW_ID))) {
+            // The plain import's READ of the target (the cells computing the
+            // `bad` temp, and the cone only they consume) is dead now.
+            SigMap sm(module);
+            dict<RTLIL::SigBit, int> readers;
+            dict<RTLIL::SigBit, RTLIL::Cell*> driver;
+            for (auto cell : module->cells())
+                for (auto& conn : cell->connections())
+                    for (auto bit : sm(conn.second)) {
+                        if (!bit.wire) continue;
+                        if (cell->output(conn.first)) driver[bit] = cell;
+                        else readers[bit]++;
+                    }
+            for (auto& c : module->connections())
+                for (auto bit : sm(c.second)) if (bit.wire) readers[bit]++;
+            for (auto w : module->wires())
+                if (w->port_output || w->name.isPublic())
+                    for (auto bit : sm(RTLIL::SigSpec(w))) readers[bit]++;
+            pool<RTLIL::Cell*> dead;
+            std::vector<RTLIL::Cell*> work;
+            for (auto bit : sm(bad))
+                if (driver.count(bit) && !dead.count(driver[bit])) {
+                    dead.insert(driver[bit]); work.push_back(driver[bit]);
+                }
+            while (!work.empty()) {
+                RTLIL::Cell* cell = work.back(); work.pop_back();
+                for (auto& conn : cell->connections()) {
+                    if (cell->output(conn.first)) continue;
+                    for (auto bit : sm(conn.second)) {
+                        if (!bit.wire || --readers[bit] > 0 || !driver.count(bit)) continue;
+                        RTLIL::Cell* d = driver[bit];
+                        if (dead.count(d)) continue;
+                        bool all_unread = true;
+                        for (auto& dc : d->connections())
+                            if (d->output(dc.first))
+                                for (auto ob : sm(dc.second))
+                                    if (ob.wire && readers[ob] > 0) all_unread = false;
+                        if (all_unread) { dead.insert(d); work.push_back(d); }
+                    }
+                }
+            }
+            for (auto cell : dead) module->remove(cell);
+            return;
         }
         if (!bad.empty())
             log_error("%s: the target of this continuous assignment could not be imported as a "
