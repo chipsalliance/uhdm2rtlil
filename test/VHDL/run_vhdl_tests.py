@@ -88,6 +88,17 @@ prove, with the checks that fail: a second ratchet, in both directions, that
 `--update` rewrites with the first.  A case that reads clean only because the
 reader dropped what it computes is a read pass and a proof failure.
 
+`--values` (opt-in; the default run is unchanged) adds a value check to every
+non-Cob case that reads clean: nvc on the original source against the
+read_uhdm netlist (values.py: a co-simulation for a top with ports, the
+netlist's assertions against nvc's clean run for a self-checking testbench).
+Each such case gets a verdict -- ok, mismatch, or skip with its reason -- and
+`expected_values.txt` lists the mismatches that are known, each with its
+analysis (an `analyzed:` entry, such as std_logic_arith's CONV_INTEGER of a
+metavalue, which must carry the flag the check reports).  A third ratchet,
+both ways: a mismatch that is not listed fails the run, and so does a listed
+case that is no longer a mismatch.
+
 A timeout is a measure of the machine as much as of the reader: a case that
 moves between `timeout` and another status is reported and does not fail the
 run.
@@ -116,6 +127,8 @@ EXPECTED = HERE / "expected.txt"
 EXPECTED_REJECT = HERE / "expected_reject.txt"
 EXPECTED_REFUSAL = HERE / "expected_refusal.txt"
 COB_EXPECTED = HERE / "cob_expected.txt"
+EXPECTED_VALUES = HERE / "expected_values.txt"
+VALUES = None  # values.py, under --values
 GENERICS = HERE / "generics.txt"
 WORK = HERE / "work"
 
@@ -393,9 +406,10 @@ def declares_design(cwd, args):
     return False
 
 
-def one_case(case, timeout, keep, prove=False):
-    """(name, status, detail[, proof]): the proof only under --prove, for a
-    *Cob case that read clean."""
+def one_case(case, timeout, keep, prove=False, values=False):
+    """(name, status, detail[, proof][, {"values": [verdict, class, detail]}]):
+    the proof only under --prove, for a *Cob case that read clean; the value
+    verdict only under --values, for any other case that read clean."""
     name, cwd, args = case
     out = WORK / re.sub(r"[^A-Za-z0-9_.\-/#]", "_", name)
     shutil.rmtree(out, ignore_errors=True)
@@ -436,6 +450,12 @@ def one_case(case, timeout, keep, prove=False):
                 return name, ("no-top" if declares_design(cwd, args) else "n/a"), ""
             if prove and name.split("/")[0].endswith("Cob"):
                 return name, "pass", "", prove_case(name, cwd, args, out, uhdm, timeout)
+            if values and not name.split("/")[0].endswith("Cob"):
+                try:
+                    v = list(VALUES.check(name, cwd, args, out, uhdm, str(YOSYS), str(PLUGIN)))
+                finally:
+                    shutil.rmtree(out / "values", ignore_errors=True)
+                return name, "pass", "", {"values": v}
             return name, "pass", ""
         if rc < 0:
             return name, "read-crash", signal.Signals(-rc).name
@@ -780,10 +800,45 @@ def cob_ratchet(proofs, expected, ran_all):
 def split_proofs(rows):
     """3-tuples for the reader ratchet, {case: proof} for the Cob one."""
     return ([tuple(r[:3]) for r in rows],
-            {r[0]: r[3] for r in rows if len(r) > 3})
+            {r[0]: r[3] for r in rows if len(r) > 3 and not isinstance(r[3], dict)})
 
 
-def finish(results, opt, ran_all, proofs=None):
+def split_values(rows):
+    """{case: [verdict, class, detail]} of the --values checks."""
+    return {r[0]: x["values"] for r in rows for x in r[3:]
+            if isinstance(x, dict) and "values" in x}
+
+
+def read_expected_values():
+    """{case: note} of expected_values.txt: `<case> <note...>`, # comments."""
+    exp = {}
+    if EXPECTED_VALUES.exists():
+        for line in EXPECTED_VALUES.read_text().splitlines():
+            line = line.split("#", 1)[0].strip()
+            if line:
+                name, _, note = line.partition(" ")
+                exp[name] = note.strip()
+    return exp
+
+
+def values_ratchet(values, expected, ran_all):
+    """(new mismatches, listed cases no longer mismatching, analyzed entries
+    whose flag is missing, listed cases absent)."""
+    new, gone, unflagged, stale = [], [], [], []
+    for name, (verdict, cls, detail) in sorted(values.items()):
+        if verdict == "mismatch":
+            if name not in expected:
+                new.append(f"{name}: {cls}: {detail}")
+            elif "conv_integer-metavalue" in expected[name] and "[conv_integer-metavalue]" not in detail:
+                unflagged.append(f"{name}: listed as a CONV_INTEGER metavalue, but: {detail}")
+        elif name in expected:
+            gone.append(f"{name}: {verdict}: {detail}")
+    if ran_all:
+        stale = [n for n in sorted(expected) if n not in values]
+    return new, gone, unflagged, stale
+
+
+def finish(results, opt, ran_all, proofs=None, values=None):
     """Table (unless already printed), ratchet, exit status."""
     results.sort()
     if opt.report:
@@ -849,6 +904,22 @@ def finish(results, opt, ran_all, proofs=None):
             if items:
                 print(f"\n{title} ({len(items)}):\n" + "\n".join("  " + i for i in items))
         bad = bad or bool(c_new or c_fixed or c_stale)
+    if opt.values:
+        vals = values or {}
+        by = {}
+        for verdict, cls, _ in vals.values():
+            by[(verdict, cls)] = by.get((verdict, cls), 0) + 1
+        print(f"\nValue checks: {len(vals)} cases, " +
+              ", ".join(f"{k[0]} {k[1]} {n}" for k, n in sorted(by.items())))
+        v_new, v_gone, v_unflagged, v_stale = values_ratchet(vals, read_expected_values(), ran_all)
+        for title, items in (("NEW VALUE MISMATCHES", v_new),
+                             ("LISTED VALUE MISMATCHES THAT NO LONGER MISMATCH -- remove them "
+                              "from expected_values.txt", v_gone),
+                             ("ANALYZED VALUE MISMATCHES WITHOUT THEIR FLAG", v_unflagged),
+                             ("LISTED VALUE CASES THAT WERE NOT CHECKED", v_stale)):
+            if items:
+                print(f"\n{title} ({len(items)}):\n" + "\n".join("  " + i for i in items))
+        bad = bad or bool(v_new or v_gone or v_unflagged or v_stale)
     if not bad:
         print("\nas expected")
         return 0
@@ -886,6 +957,10 @@ def main():
     ap.add_argument("--prove", action="store_true",
                     help="also prove the check_<n> ports of every *Cob case that "
                          "reads clean, ratcheted by cob_expected.txt")
+    ap.add_argument("--values", action="store_true",
+                    help="also check the values of every non-Cob case that reads "
+                         "clean against nvc (values.py), ratcheted by "
+                         "expected_values.txt")
     opt = ap.parse_args()
 
     if opt.report:
@@ -894,11 +969,16 @@ def main():
             results += [tuple(r) for r in json.loads(Path(f).read_text())]
         results = mark_expected_rejects(results, read_expected_reject())
         results = mark_expected_refusals(results, read_expected_refusal())
+        values = split_values(results)
         results, proofs = split_proofs(results)
-        return finish(results, opt, ran_all=not opt.partial, proofs=proofs)
+        return finish(results, opt, ran_all=not opt.partial, proofs=proofs, values=values)
 
-    global MEM_LIMIT_KB
+    global MEM_LIMIT_KB, VALUES
     MEM_LIMIT_KB = opt.mem_limit_kb
+    if opt.values:
+        # Imported here, in the main thread: test_sim_equivalence, which the
+        # co-simulation reuses, installs signal handlers when imported.
+        import values as VALUES
     for tool in (SURELOG, YOSYS, PLUGIN):
         if not tool.exists():
             sys.exit(f"missing {tool}: build the project first")
@@ -930,7 +1010,7 @@ def main():
 
     results = []
     with concurrent.futures.ThreadPoolExecutor(opt.jobs) as pool:
-        futs = [pool.submit(one_case, c, opt.timeout, opt.keep, opt.prove) for c in cases]
+        futs = [pool.submit(one_case, c, opt.timeout, opt.keep, opt.prove, opt.values) for c in cases]
         for i, f in enumerate(concurrent.futures.as_completed(futs), 1):
             results.append(f.result())
             if sys.stderr.isatty() and (i % 50 == 0 or i == len(futs)):
@@ -941,6 +1021,7 @@ def main():
         mark_expected_rejects(results, read_expected_reject()), read_expected_refusal()))
     if opt.json:
         Path(opt.json).write_text(json.dumps(results))
+    values = split_values(results)
     results, proofs = split_proofs(results)
     if opt.json:
         print_table(results)
@@ -952,7 +1033,7 @@ def main():
         subprocess.run([sys.executable, str(HERE / "surelog_issues.py")] +
                        (["--file"] if opt.file_surelog_issues else []))
 
-    return finish(results, opt, ran_all, proofs)
+    return finish(results, opt, ran_all, proofs, values)
 
 
 if __name__ == "__main__":
